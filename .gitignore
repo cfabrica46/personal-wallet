@@ -1,0 +1,20 @@
+# Data — never commit real or local financial data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+
+# Go
+server/bin/
+server/coverage.out
+
+# Node
+web/node_modules/
+web/dist/
+
+# OS / editor
+.DS_Store
+*.log
+.env
+.env.*

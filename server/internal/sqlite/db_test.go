@@ -1,0 +1,285 @@
+package sqlite
+
+import (
+	"database/sql"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	driver "modernc.org/sqlite"
+
+	"personal-wallet/server/internal/ledger"
+)
+
+func openTestDB(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return db
+}
+
+func execSQL(t *testing.T, db *sql.DB, query string, args ...any) {
+	t.Helper()
+	if _, err := db.Exec(query, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func scalarInt(t *testing.T, db *sql.DB, query string) int {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(query).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestOpenInitializesSchema(t *testing.T) {
+	db := openTestDB(t, ":memory:")
+	tables := []string{
+		"accounts", "events", "legs", "fund_groups", "funds",
+		"allocation_entries", "categories", "budgets", "expected_incomes",
+		"rules", "distributions", "distribution_lines", "commitments",
+		"goals", "reconciliations", "liquidity_buffers", "settings",
+		"schema_migrations",
+	}
+	for _, table := range tables {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 {
+			t.Errorf("missing table %s", table)
+		}
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations WHERE name='0001_init.sql'`); n != 1 {
+		t.Fatalf("migration registrations = %d, want 1", n)
+	}
+	if n := scalarInt(t, db, `SELECT week_start FROM settings WHERE id=1`); n != 1 {
+		t.Fatalf("default week_start = %d, want 1", n)
+	}
+	var integrity string
+	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&integrity); err != nil || integrity != "ok" {
+		t.Fatalf("integrity_check = %q, error = %v", integrity, err)
+	}
+}
+
+func TestMigrateRepeatedInitialization(t *testing.T) {
+	db := openTestDB(t, ":memory:")
+	execSQL(t, db, `UPDATE settings SET week_start=4 WHERE id=1`)
+	for range 2 {
+		if err := migrate(db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 1 {
+		t.Fatalf("migration count = %d, want 1", n)
+	}
+	if n := scalarInt(t, db, `SELECT week_start FROM settings WHERE id=1`); n != 4 {
+		t.Fatalf("repeated migration overwrote settings: %d", n)
+	}
+}
+
+func TestOpenReopensPersistentDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "synthetic.db")
+	db := openTestDB(t, path)
+	execSQL(t, db, `UPDATE settings SET week_start=4 WHERE id=1`)
+	execSQL(t, db, `INSERT INTO categories VALUES ('synthetic-category','Synthetic category','expense')`)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened := openTestDB(t, path)
+	if n := scalarInt(t, reopened, `SELECT week_start FROM settings WHERE id=1`); n != 4 {
+		t.Fatalf("reopened setting = %d, want 4", n)
+	}
+	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM categories WHERE id='synthetic-category'`); n != 1 {
+		t.Fatal("synthetic record did not survive close/reopen")
+	}
+	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 1 {
+		t.Fatalf("migration count after reopening = %d, want 1", n)
+	}
+	var journal string
+	if err := reopened.QueryRow(`PRAGMA journal_mode`).Scan(&journal); err != nil || journal != "wal" {
+		t.Fatalf("journal_mode = %q, error = %v", journal, err)
+	}
+}
+
+func TestOpenMemoryDatabasesAreIsolated(t *testing.T) {
+	first := openTestDB(t, ":memory:")
+	execSQL(t, first, `UPDATE settings SET week_start=4 WHERE id=1`)
+	second := openTestDB(t, ":memory:")
+	if n := scalarInt(t, second, `SELECT week_start FROM settings WHERE id=1`); n != 1 {
+		t.Errorf("second in-memory database inherited first's settings: %d", n)
+	}
+	execSQL(t, second, `UPDATE settings SET week_start=6 WHERE id=1`)
+	if n := scalarInt(t, first, `SELECT week_start FROM settings WHERE id=1`); n != 4 {
+		t.Errorf("second database changed first's settings: %d", n)
+	}
+}
+
+func TestForeignKeysOnReplacementConnections(t *testing.T) {
+	db := openTestDB(t, filepath.Join(t.TempDir(), "synthetic.db"))
+	// Force fresh physical connections: PRAGMAs must apply to each one,
+	// not only to the connection used by migrations.
+	db.SetMaxIdleConns(0)
+	for range 2 {
+		if n := scalarInt(t, db, `PRAGMA foreign_keys`); n != 1 {
+			t.Fatalf("foreign_keys = %d, want 1", n)
+		}
+		_, err := db.Exec(`INSERT INTO legs VALUES ('orphan','missing-event','missing-account',1,'USD','main')`)
+		requireConstraint(t, err, "FOREIGN KEY")
+	}
+}
+
+func requireConstraint(t *testing.T, err error, kind string) {
+	t.Helper()
+	var sqliteErr *driver.Error
+	// SQLITE_CONSTRAINT = 19; mask extended result codes.
+	if !errors.As(err, &sqliteErr) || sqliteErr.Code()&255 != 19 || !strings.Contains(err.Error(), kind) {
+		t.Fatalf("wanted SQLite %s constraint violation, got %v", kind, err)
+	}
+}
+
+func TestExistingConstraints(t *testing.T) {
+	db := openTestDB(t, ":memory:")
+	execSQL(t, db, `INSERT INTO accounts VALUES ('a','Synthetic account','USD','cash','liquid',0,'2026-12-02')`)
+	execSQL(t, db, `INSERT INTO events (id,kind,occurred_at,created_at,idempotency_key) VALUES ('e','opening','2026-12-02','2026-12-02','key')`)
+	execSQL(t, db, `INSERT INTO categories VALUES ('c','Synthetic category','expense')`)
+	execSQL(t, db, `INSERT INTO budgets VALUES ('b','c','USD',100,'monthly',1,'2026-12-02')`)
+	cases := []struct {
+		name, statement, constraint string
+	}{
+		{"account kind", `INSERT INTO accounts VALUES ('bad','Invalid kind','USD','unsupported','liquid',0,'2026-12-02')`, "CHECK"},
+		{"account name", `INSERT INTO accounts VALUES ('dup','Synthetic account','USD','cash','liquid',0,'2026-12-02')`, "UNIQUE"},
+		{"event kind", `INSERT INTO events (id,kind,occurred_at,created_at) VALUES ('bad','unsupported','2026-12-02','2026-12-02')`, "CHECK"},
+		{"idempotency key", `INSERT INTO events (id,kind,occurred_at,created_at,idempotency_key) VALUES ('dup','income','2026-12-02','2026-12-02','key')`, "UNIQUE"},
+		{"leg reference", `INSERT INTO legs VALUES ('bad','missing','a',1,'USD','main')`, "FOREIGN KEY"},
+		{"leg account reference", `INSERT INTO legs VALUES ('bad','e','missing',1,'USD','main')`, "FOREIGN KEY"},
+		{"leg role", `INSERT INTO legs VALUES ('bad','e','a',1,'USD','unsupported')`, "CHECK"},
+		{"positive budget", `INSERT INTO budgets VALUES ('bad','c','USD',0,'monthly',0,'2026-12-02')`, "CHECK"},
+		{"active budget overlap", `INSERT INTO budgets VALUES ('dup','c','USD',100,'weekly',1,'2026-12-02')`, "UNIQUE"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := db.Exec(tc.statement)
+			requireConstraint(t, err, tc.constraint)
+		})
+	}
+	// The partial index intentionally permits inactive budgets.
+	execSQL(t, db, `INSERT INTO budgets VALUES ('inactive','c','USD',100,'weekly',0,'2026-12-02')`)
+}
+
+func TestMigrationFailureRollsBack(t *testing.T) {
+	// Start outside Open to arrange an incompatible synthetic schema.
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	execSQL(t, db, `CREATE TABLE legs (synthetic_marker TEXT)`)
+	if err := migrate(db); err == nil {
+		t.Fatal("expected migration failure on existing legs table")
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='accounts'`); n != 0 {
+		t.Fatal("DDL before the failure was not rolled back")
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 0 {
+		t.Fatal("failed migration was registered")
+	}
+	// The conflicting preexisting table must be preserved.
+	execSQL(t, db, `INSERT INTO legs VALUES ('preserved')`)
+}
+
+func TestDriverDefaultTransactionIsDeferred(t *testing.T) {
+	// Control case: no _txlock setting. Two BEGINs can coexist until a write.
+	path := filepath.Join(t.TempDir(), "synthetic.db")
+	first, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	second, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	tx1, err := first.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx1.Rollback()
+	tx2, err := second.Begin()
+	if err != nil {
+		t.Fatalf("default BEGIN should be deferred: %v", err)
+	}
+	defer tx2.Rollback()
+}
+
+func TestLedgerTransactionAcquiresImmediateWriteLock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "synthetic.db")
+	first := openTestDB(t, path)
+	second := openTestDB(t, path)
+	execSQL(t, second, `PRAGMA busy_timeout=0`)
+	svc := ledger.NewService(first)
+	if err := svc.InTx(func(_ *sql.Tx) error {
+		// No write has occurred yet. BEGIN IMMEDIATE must already exclude
+		// a second writer, even through a separate database handle.
+		other, err := second.Begin()
+		if err == nil {
+			other.Rollback()
+			t.Error("second BEGIN succeeded: first transaction did not acquire an immediate write lock")
+			return nil
+		}
+		var sqliteErr *driver.Error
+		if !errors.As(err, &sqliteErr) || sqliteErr.Code() != 5 { // SQLITE_BUSY
+			t.Errorf("expected SQLITE_BUSY, got %v", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Committing must release the write reservation.
+	tx, err := second.Begin()
+	if err != nil {
+		t.Fatalf("write lock not released after commit: %v", err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLedgerTransactionRollbackReleasesLock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "synthetic.db")
+	first := openTestDB(t, path)
+	second := openTestDB(t, path)
+	execSQL(t, second, `PRAGMA busy_timeout=0`)
+	sentinel := errors.New("synthetic failure")
+	err := ledger.NewService(first).InTx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`UPDATE settings SET week_start=4 WHERE id=1`); err != nil {
+			return err
+		}
+		return sentinel
+	})
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("expected original transaction error, got %v", err)
+	}
+	if n := scalarInt(t, first, `SELECT week_start FROM settings WHERE id=1`); n != 1 {
+		t.Fatal("failed transaction persisted its write")
+	}
+	tx, err := second.Begin()
+	if err != nil {
+		t.Fatalf("write lock not released after rollback: %v", err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+}
