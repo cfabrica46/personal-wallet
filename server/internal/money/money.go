@@ -5,8 +5,10 @@ package money
 
 import (
 	"fmt"
+	"math"
 	"math/big"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -65,6 +67,9 @@ func (a Amount) Add(b Amount) (Amount, error) {
 	if a.Currency != b.Currency {
 		return Amount{}, ErrCurrencyMismatch{a.Currency, b.Currency}
 	}
+	if (b.Units > 0 && a.Units > math.MaxInt64-b.Units) || (b.Units < 0 && a.Units < math.MinInt64-b.Units) {
+		return Amount{}, fmt.Errorf("money overflow")
+	}
 	return Amount{Units: a.Units + b.Units, Currency: a.Currency}, nil
 }
 
@@ -72,6 +77,9 @@ func (a Amount) Add(b Amount) (Amount, error) {
 func (a Amount) Sub(b Amount) (Amount, error) {
 	if a.Currency != b.Currency {
 		return Amount{}, ErrCurrencyMismatch{a.Currency, b.Currency}
+	}
+	if (b.Units < 0 && a.Units > math.MaxInt64+b.Units) || (b.Units > 0 && a.Units < math.MinInt64+b.Units) {
+		return Amount{}, fmt.Errorf("money overflow")
 	}
 	return Amount{Units: a.Units - b.Units, Currency: a.Currency}, nil
 }
@@ -97,11 +105,11 @@ func (a Amount) PercentFloor(basisPoints int64) Amount {
 func (a Amount) Format() string {
 	info := currencies[a.Currency]
 	neg := a.Units < 0
-	u := a.Units
+	u := uint64(a.Units)
 	if neg {
-		u = -u
+		u = uint64(-(a.Units + 1)) + 1
 	}
-	pow := int64(1)
+	pow := uint64(1)
 	for i := 0; i < info.Exponent; i++ {
 		pow *= 10
 	}
@@ -127,6 +135,7 @@ func (a Amount) Format() string {
 func (a Amount) String() string { return a.Format() + " " + string(a.Currency) }
 
 var decimalRe = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
+var groupedRe = regexp.MustCompile(`^-?[0-9]{1,3}(,[0-9]{3})+(\.[0-9]+)?$`)
 
 // Parse converts a decimal string such as "2500.00" or "-180.5" into minor
 // units for the given currency. It rejects more decimal digits than the
@@ -136,7 +145,11 @@ func Parse(s string, c Currency) (Amount, error) {
 	if !ok {
 		return Amount{}, fmt.Errorf("unsupported currency %q", c)
 	}
-	s = strings.TrimSpace(strings.ReplaceAll(s, ",", ""))
+	s = strings.TrimSpace(s)
+	if strings.Contains(s, ",") && !groupedRe.MatchString(s) {
+		return Amount{}, fmt.Errorf("invalid amount grouping")
+	}
+	s = strings.ReplaceAll(s, ",", "")
 	if !decimalRe.MatchString(s) {
 		return Amount{}, fmt.Errorf("invalid amount %q", s)
 	}
@@ -149,12 +162,13 @@ func Parse(s string, c Currency) (Amount, error) {
 	for len(frac) < info.Exponent {
 		frac += "0"
 	}
-	var units int64
-	if _, err := fmt.Sscanf(whole+frac, "%d", &units); err != nil {
-		return Amount{}, fmt.Errorf("invalid amount %q", s)
-	}
+	digits := whole + frac
 	if neg {
-		units = -units
+		digits = "-" + digits
+	}
+	units, err := strconv.ParseInt(digits, 10, 64)
+	if err != nil {
+		return Amount{}, fmt.Errorf("invalid amount %q", s)
 	}
 	return Amount{Units: units, Currency: c}, nil
 }

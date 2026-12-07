@@ -1,104 +1,251 @@
 # Personal Wallet
 
-Registro y planificación financiera personal, manual-first y de usuario único.
-No ejecuta pagos ni accede a servicios financieros.
+Registro financiero personal, web-first, single-user y local. No ejecuta pagos
+ni conecta bancos. **Recorridos ejecutables:** timezone → cuenta con apertura →
+ingresos/gastos → saldo e historial por cuenta → retry y reinicio.
 
-**Estado:** baseline de paquetes Go con SQLite y tests; **no hay aplicación
-ejecutable, API ni frontend**. El stack aprobado incluye REST y React/TypeScript/
-Vite, pero esas capacidades aún no están implementadas. No usar con datos reales.
-Checkpoint, evidencia y pendientes: [STATUS](docs/STATUS.md).
+**Solo evaluación con datos sintéticos.** No hay todavía transferencias,
+conversiones, correcciones, archivo, categorías, dashboard, funds ni backup/restore.
+El recorrido no equivale a MVP-01 completo. [Checkpoint](docs/STATUS.md).
 
-## Setup y validación
+## Arranque local
 
-Requisito: Go **1.26.8**, declarado en `server/go.mod`. El driver pure Go
-`modernc.org/sqlite` está fijado en **v1.40.1**; no requiere SQLite CLI, CGO,
-Node, Docker ni servicios externos para esta baseline.
+Requisitos verificados: Go 1.26.8, Node 22.15.1 y npm 11.6.4. SQLite es pure Go;
+no se requiere Docker, servicio remoto ni SQLite CLI.
 
-Desde la raíz:
+Desde la raíz, construir la UI:
+
+```sh
+cd web
+npm ci
+npm run build
+```
+
+Después, en otra terminal desde la raíz:
 
 ```sh
 cd server
-go mod download
-go test ./...
-go build ./...
-go vet ./...
-gofmt -l internal
+go run ./cmd/wallet -db synthetic.db
 ```
 
-Esperado: tests/build/vet exitosos y ninguna ruta en la salida de `gofmt`.
-`go build ./...` compila bibliotecas: **no genera una aplicación utilizable**.
-No existe todavía un comando de arranque. Los tests SQLite usan el driver real
-con bases privadas en memoria o archivos de `t.TempDir()`, eliminados por Go.
+Abrir **http://127.0.0.1:8787** o **http://localhost:8787**. El backend sirve `../web/dist` por defecto.
+`Ctrl+C` detiene el proceso; repetir el comando reutiliza la misma base. La base
+y sus archivos WAL/SHM están excluidos de Git. No usar rutas de datos reales.
 
-## Mapa técnico y onboarding breve
+Desarrollo con hot reload, dos terminales:
 
-| Ruta / símbolos | Responsabilidad y límites |
+```sh
+# Terminal 1, desde server/
+go run ./cmd/wallet -db synthetic.db -dev
+# Terminal 2, desde web/
+npm run dev
+```
+
+Abrir **http://127.0.0.1:5173** o **http://localhost:5173** (Vite proxy).
+**El backend debe arrancarse con `-dev` si se usa Vite**: sin ese flag los GET
+proxied pueden funcionar pero los POST/PUT se rechazan por origen, intencionalmente.
+Reiniciar procesos tras cambiar configuración; no borrar bases ni storage para
+resolver un 403.
+
+Bind loopback y allowlist de aliases/puertos exactos, sin CORS wildcard. `-addr`
+y `-static` cambian puerto local/directorio. Para otro puerto de Vite se requiere
+`-dev -dev-port PUERTO` coincidente; nunca se habilitan todos los puertos locales.
+`WALLET_API_TARGET` en el entorno de Vite permite apuntar al backend local de prueba
+cuando no usa 8787 (default `http://127.0.0.1:8787`); no reescribe el Origin del navegador.
+No exponer en LAN/Internet. Otros procesos locales siguen siendo parte del entorno
+de confianza; esto no es protección frente a malware local.
+
+## Validación automática
+
+Desde `server/`:
+
+```sh
+go test ./...
+go test -race -count=1 ./...
+go build ./...
+go vet ./...
+go mod verify
+gofmt -l cmd internal
+```
+
+Desde `web/`:
+
+```sh
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+npm audit
+```
+
+El E2E compila el servidor en un directorio temporal, usa SQLite sintética,
+abre Chromium, pierde una respuesta ya confirmada, reintenta, reinicia el proceso
+y verifica precisión mayor a Number.MAX_SAFE_INTEGER. Limpia sus procesos/datos.
+Además ejecuta creación desde UI compilada y Vite real/proxy, por `127.0.0.1`
+y `localhost`, usando puertos temporales aislados para no interferir con tus procesos.
+Los screenshots/traces quedan ignorados en `web/test-results/`.
+Audits sin hallazgos no prueban seguridad completa.
+
+## Validación manual: ingresos y gastos — pendiente
+
+La apertura y sus correcciones de formulario ya fueron aceptadas por el owner.
+Nuevo en este tramo: registrar movimientos sin categoría desde la cuenta
+seleccionada, distinguir ingreso/gasto/apertura en el historial y validar
+los cierres diarios. Siguen disponibles setup, listado, apertura PEN/USD
+incluido cero, reintento idempotente y persistencia al reiniciar.
+
+Desde la raíz, usar dos terminales:
+
+```sh
+# Terminal 1
+cd web
+npm ci
+npm run build
+```
+```sh
+# Terminal 2
+cd server
+go run ./cmd/wallet -db synthetic-movements.db
+```
+
+Abrir **http://127.0.0.1:8787** o **http://localhost:8787**. Para Vite,
+detener primero ese servidor, ejecutar desde `server/` el mismo comando con
+`-dev` y desde `web/` ejecutar `npm run dev`; usar **http://localhost:5173**
+o **http://127.0.0.1:5173**. Mantener la misma pestaña y URL para los reintentos.
+
+1. En una base de prueba nueva confirmar `Etc/UTC`. Crear **Caja demo** en PEN
+   con saldo `100.00` y fecha `2026-01-01`. Esperado: S/ 100.00 y una apertura.
+2. En el detalle, seleccionar **Ingreso**, escribir `200.00`, fecha `2026-01-03`
+   y registrar. Esperado: S/ 300.00, un ingreso y una apertura.
+3. Seleccionar **Gasto**, importe `150.00`, fecha `2026-01-02`. Debe informar
+   cuenta y cierre negativo del 2 de enero; el saldo sigue en S/ 300.00 y hay
+   dos filas. Cambiar solo a `2026-01-03`: ahora quedan **S/ 150.00** y aparece
+   un único gasto de **S/ -150.00**. Revisar importe, tipo y ambas fechas.
+4. Probar cero, más de dos decimales y fecha anterior a apertura: errores y
+   ninguna fila adicional. Reiniciar el servidor con la misma base y seleccionar
+   Caja demo: deben persistir S/ 150.00 y tres eventos. Registrar observado y
+   discrepancias antes de aceptar el tramo.
+
+Ante respuesta incierta, seleccionar la misma cuenta después de recargar y usar
+**Reintentar movimiento pendiente**. Ante confirmación seguida de fallo de
+lectura, **Actualizar saldo e historial** solo reintenta GET. Ambos fallos se
+ejercitan automáticamente; no hace falta provocar una desconexión manual.
+Para investigar, comparar la fecha del cierre indicado (puede ser posterior a
+la ingresada), el historial y la moneda. Comandos de pruebas arriba; resultados
+del incremento en [STATUS](docs/STATUS.md).
+
+## Recorrido manual de aperturas — aceptado
+
+E2E del agente debe pasar antes de invitar a este paso; resultados actuales y
+regresiones están en STATUS. Esta corrección no agrega operaciones financieras:
+mejora inputs, selectores y feedback del formulario, manteniendo el acceso por
+aliases loopback y el modo Vite.
+
+| Función disponible que se probará | Resultado esperado |
 |---|---|
-| `server/internal/money/money.go`: `Amount`, `Parse`, `Rate`, `PercentFloor` | `int64` en unidades menores + moneda explícita PEN/USD (2 decimales). Tasas derivadas con `big.Rat`; porcentajes con `big.Int`. Los límites y validaciones pendientes están en STATUS. |
-| `server/internal/money/money_test.go` | Siete tests de aritmética ordinaria, parsing, formatting, tasas AC4 y redondeo. No prueban operaciones persistidas ni todos los extremos numéricos. |
-| `server/internal/ledger/ledger.go`: `Service`, `InTx`, `AccountBalance`, `AccountUnassigned`, `FundBalance`, `FundAllocatedIn` | Helpers de errores, IDs, fechas, transacciones y lecturas `SUM`. Unassigned = saldo − allocations, no se almacena. No implementa creación de cuentas, movimientos ni allocations. |
-| `server/internal/sqlite/db.go`: `Open`, `migrate`, `migrationFS` | Abre la conexión, configura PRAGMAs y `_txlock=immediate`, aplica SQL embebido y registra versiones. Pool de una conexión retenida. |
-| `server/internal/sqlite/migrations/0001_init.sql` | Esquema previsto: cuentas, events/legs, funds/allocations, planificación y reconciliación. Tablas existentes no equivalen a funcionalidades implementadas. |
-| `server/internal/sqlite/db_test.go` | Integración real: inicialización/repetición, close/reopen, aislamiento, FK/constraints representativas, rollback de migración y locking de `ledger.InTx`. |
+| Setup inicial (solo en base nueva) | Input vacío; sugerencia de timezone que se aplica mediante botón explícito |
+| Nombre e importe inicial | En formulario nuevo, vacíos con placeholders, también después de crear; vacío no equivale a cero. Un intento pendiente recupera sus datos |
+| Selectores | Flecha separada del borde, espacio para texto, teclado nativo y fallback de alto contraste |
+| Validación de formulario | Error junto al campo; foco al primer inválido o resumen enlazado si hay varios |
+| Errores del servidor/conexión | En el formulario, no solo arriba de la página; valores conservados |
+| Crear cuenta PEN/USD con apertura positiva o cero | Una cuenta, saldo exacto y un opening; ninguna apertura es income |
+| Consultar listado, detalle e historial | Fecha efectiva y registro visibles, moneda separada |
+| Rechazar importes/fechas/nombres inválidos | Error sin cuentas parciales |
+| Retry de intento pendiente tras reload | Misma cuenta, no duplicación |
+| Reiniciar backend con misma DB | Cuentas e historial conservados |
+| Acceso compilado/Vite por localhost o IP | Creación sin forbidden_origin con el modo correcto |
+| Creación confirmada con consulta posterior fallida | Mensaje de cuenta creada y botón de reintentar solo la consulta, nunca otro POST |
 
-**Dependencias:** producción `ledger → money`, `ledger → database/sql`,
-`sqlite → database/sql + modernc.org/sqlite + SQL embebido`; `money → stdlib`.
-Los tests SQLite también importan `ledger` para comprobar el helper real con el
-driver. No hay todavía composition root ni dependencia de producción
-`ledger → sqlite`.
+1. Si la base es nueva, comprobar timezone vacía. **Usar zona detectada** solo
+   rellena el input; **Confirmar timezone** guarda. Una timezone inválida queda
+   marcada junto al input sin borrar lo escrito.
+2. Sin nombre/importe, pulsar Crear cuenta: resumen con enlaces y foco visible.
+   Después escribir nombre e importe `1,2`: error debajo del importe, foco en él.
+   Corregir a `2500.00`: desaparece el error sin perder el nombre.
+3. Crear **Cuenta demo PEN** con `2500.00`, fecha no futura: ver **S/ 2,500.00**
+   y un evento **Saldo inicial**, no income.
+4. Comprobar nombre/importe vacíos tras éxito. Crear **Cuenta demo USD** con `0`:
+   ver **US$ 0.00** y su única apertura. No se puede enviar importe vacío como cero.
+5. Reutilizar un nombre: error debajo de Nombre; importe, moneda y fecha siguen
+   presentes. No aparece un falso fallo de conexión ni se borra el formulario.
+6. Seleccionar cuentas, inspeccionar fecha efectiva y timestamp de registro.
+7. Reiniciar el servidor con la misma base; comprobar ambas cuentas/historial.
+8. Revisar selectores con teclado, foco, móvil y mensajes. Registrar resultados/discrepancias
+   antes de aceptar el recorrido; los tests del agente no sustituyen esta revisión.
 
-**Recorrido real disponible:** test → `sqlite.Open` → `sql.Open` → configuración
-por conexión → `migrate` → `schema_migrations` → SQL embebido dentro de una
-transacción → commit. Las llamadas posteriores omiten versiones ya registradas.
-Si el SQL falla, se revierte esa migración y no se registra como aplicada.
-No hay todavía flujo API → dominio → persistencia.
+Los fallos de conexión y de consulta posterior se simulan automáticamente en
+`form-ux.spec.ts`; no necesitas interrumpir un envío real para comprobarlos.
+Si hay un fallo real, el mensaje estará junto al envío. No usar un nuevo POST
+para resolver una consulta fallida de una cuenta ya confirmada.
 
-El driver usa `BEGIN DEFERRED` por defecto. Nuestro DSN fija `immediate` según
-ADR-0002: incluso una transacción cuyo cuerpo solo lea reserva el writer.
-`SetMaxOpenConns(1)` limita el pool, pero por sí solo no implementa ese locking
-entre handles. La memoria privada se pierde al cerrar/reemplazar su conexión;
-no cambiar su configuración de pool para conservar datos.
+Un envío con resultado incierto conserva su key y payload en `sessionStorage`
+de la pestaña, incluso tras reload. Reintentar usa el mismo contenido; una
+respuesta de rechazo 400/409/422 permite editar. No borrar el almacenamiento ni
+cerrar la pestaña para “resolver” un timeout: revisar/reintentar antes de crear
+otro intento. No hay recuperación de borradores después de cerrar la pestaña.
+Si quedó un intento pendiente por `forbidden_origin`, reiniciar el backend con
+el modo correcto y usar **Reintentar mismo envío** desde la misma URL/pestaña.
+No crear otro intento ni borrar la base para resolverlo.
 
-## Validación manual asistida — pendiente del owner
+## Navegación y aprendizaje
 
-Desde `server/`, ejecutar cada comando e inspeccionar el test indicado:
-
-| Objetivo / comando | Resultado esperado y límite |
+| Ruta / símbolos | Responsabilidad |
 |---|---|
-| `go test -count=1 -v ./internal/money` | Siete tests PASS, incluyendo AC4: 3.7000 y 3.6634. Solo tasas, no una conversión persistida. |
-| `go test -count=1 -v ./internal/sqlite -run 'Test(OpenInitializesSchema\|MigrateRepeatedInitialization\|MigrationFailureRollsBack)$'` | Esquema creado; migración registrada una vez; fallo sintético revierte DDL. |
-| `go test -count=1 -v ./internal/sqlite -run 'TestOpen(ReopensPersistentDatabase\|MemoryDatabasesAreIsolated)$'` | Un registro sintético sobrevive close/reopen; dos bases en memoria no comparten settings. No prueba reinicio de proceso, crash ni backup/restore. |
-| `go test -count=1 -v ./internal/sqlite -run 'Test(ForeignKeysOnReplacementConnections\|ExistingConstraints)$'` | FK activas en conexiones nuevas; rechazos CHECK/UNIQUE/FK esperados. No prueba todos los invariantes financieros. |
-| `go test -count=1 -v ./internal/sqlite -run 'Test(DriverDefaultTransactionIsDeferred\|LedgerTransaction.*)$'` | Control deferred permite dos BEGIN; configuración immediate rechaza el segundo con SQLITE_BUSY; commit/rollback liberan el lock. |
-| `go test -race -count=1 ./...` | Sin fallos ni races detectadas en los caminos ejecutados; no prueba concurrencia financiera todavía inexistente. |
+| `server/cmd/wallet/main.go` | Arranque real, flags, loopback, estáticos y shutdown |
+| `server/internal/httpapi/api.go` · `New` | JSON estricto, endpoints, errores, Host/Origin y CSP |
+| `server/internal/ledger/accounts.go` · `CreateAccount`, `ConfigureTimezone`, `Account`, `Events` | Dominio del recorrido y operación transaccional; DTOs monetarios string |
+| `server/internal/ledger/movements.go`, `replay.go` · `RecordMovement`, `checkDailyCloses`, `recordOnce` | Movimientos con validación de cierres; deduplicación transaccional compartida con apertura |
+| `server/internal/ledger/ledger.go` · `InTx`, consultas de saldo | Transacción inmediata y primitivas del ledger |
+| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0003 y constraints |
+| `server/internal/money/` | Exactitud, formatos y límites; Neg/PercentFloor/Rate tienen políticas pendientes fuera de este recorrido |
+| `web/src/main.tsx` | Composición de pantalla y consultas de cuentas/historial |
+| `web/src/forms.tsx`, `api.ts` | Formularios, errores por campo/foco, pending key/retry y distinción POST confirmado vs GET fallido |
+| `web/src/MovementForm.tsx` | Ingreso/gasto de la cuenta seleccionada, importe sin signo, feedback y reintento por cuenta |
+| `web/src/money.mjs`, `style.css` | Importes exactos, controles nativos y responsive layout |
+| `server/internal/` tests y `web/tests/` | Unit, integración real y navegador; trazabilidad en la spec |
 
-Registrar resultado observado y dudas en el próximo checkpoint; **los PASS del
-agente no sustituyen la aceptación del owner**. Ante un fallo, guardar nombre
-del test y salida, contrastar con su aserción y ejecutar solo ese test con
-`-count=1 -v -run TestNombre`. No introducir datos reales para diagnosticarlo.
+Recorrido para onboarding: submit UI → handler POST → `CreateAccount` →
+`InTx` → cuenta/evento/leg/deduplicación → commit → GET detalle/historial.
+Antes de confirmar apertura, todos los registros se revierten si falla un paso.
+Las respuestas de creación idempotentes son IDs originales, no saldos actuales.
 
-## Fuentes y evolución documental
+## Fuentes
 
-- [AGENTS.md](AGENTS.md): instrucciones estables y autorización por incremento.
-- [Playbook v0.1](AI_ENGINEERING_PLAYBOOK_V0.1.md): referencia metodológica;
-  adaptación aprobada en AGENTS, no requisitos de producto.
-- [Spec financiera](docs/specs/domain.md): fuente principal de comportamiento,
-  invariantes y aceptación. [ADRs](docs/adr/): por qué se decidió la arquitectura.
-- [Contexto histórico](docs/PRODUCT_CONTEXT.md): discovery previo, no contrato técnico.
+- [AGENTS](AGENTS.md): modalidad B por defecto y autorización por incremento.
+- [MVP](docs/specs/mvp.md), [dominio](docs/specs/domain.md) y
+  [Tracker](docs/specs/financial-tracker.md): alcance, reglas y verificación.
+- [Arquitectura implementada](docs/ARCHITECTURE.md), [ADRs](docs/adr/):
+  responsabilidades reales y decisiones.
+- [Playbook](AI_ENGINEERING_PLAYBOOK_V0.1.md), [contexto sanitizado](docs/PRODUCT_CONTEXT.md)
+  y [documento maestro](CONTEXTO_MASTERO.md): metodología/intención histórica;
+  prevalecen las decisiones aprobadas posteriores.
 
-Modalidad **B** por defecto para funcionalidad relevante; A para delegación
-acotada y C para implementación del owner. Staging/commit requieren autorización
-explícita. No continuar automáticamente con el MVP tras cerrar un incremento.
+## Skills de interfaz
 
-Crear documentación/skills solo cuando se cumplan estos triggers:
+Las skills locales en `.agents/skills/` se cargan bajo demanda; no cambian la
+aplicación por sí solas. Su adopción no autoriza rediseños ni implementación.
 
-| Artefacto diferido | Trigger |
-|---|---|
-| `ARCHITECTURE.md` | Flujo completo real entre API, dominio y persistencia. |
-| `CODEBASE_MAP.md` | README insuficiente para navegar el código. |
-| Skill `project-navigation` | Navegación convertida en workflow recurrente. |
-| Skill `ledger-invariant-review` | Operaciones financieras y tests de sus invariantes existentes. |
-| `RUNBOOK.md` | Procedimientos operativos y de recuperación relevantes. |
-| Agentes especializados | Responsabilidades recurrentes que justifiquen especialización. |
+| Skill | Uso | Fuente fijada |
+|---|---|---|
+| `@frontend-design` | Dirección visual, jerarquía, paleta y composición | [Anthropic, c82f95b](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design) · Apache 2.0, licencia incluida |
+| `@web-design-guidelines` | Revisar interfaz, formularios y accesibilidad | [Vercel, 5a37a63](https://github.com/vercel-labs/agent-skills/tree/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/web-design-guidelines) · upstream declara MIT en su README; no publica archivo LICENSE en esa revisión |
+| `@ui-ux-pro-max` | Explorar opciones de UX, colores, responsive y React | [Next Level Builder, 10c9400](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/10c940056cce709c05df020b40e7113d62b3a30e/.claude/skills/ui-ux-pro-max) · MIT, licencia incluida |
 
-No crear `DOMAIN.md` mientras la spec financiera cubra esa responsabilidad.
+UI/UX Pro Max requiere Python 3 para sus búsquedas locales; se incluyen datos,
+scripts de ejecución y referencias, no su suite de tests ni el validador de datos
+upstream. Sin `--persist` o `--preview` las búsquedas de ejemplo no escriben
+documentos. No incluir datos privados en consultas. Sus resultados son propuestas,
+no decisiones aprobadas; pueden sugerir landing pages, fuentes remotas o librerías
+inadecuadas. No instalar dependencias, crear archivos de diseño ni usar recursos
+externos sin autorización para el incremento correspondiente.
+
+Las recomendaciones genéricas nunca sustituyen `AGENTS.md` ni las reglas de
+dominio: no exponer borradores financieros en URLs ni convertir importes exactos a
+`Number` para mostrarlos. Contraste, responsive y accesibilidad se verifican en
+navegador; las skills no sustituyen E2E ni aceptación del owner.
+
+No crear DOMAIN.md (dominio ya cubierto). Diferir CODEBASE_MAP hasta que README
+no alcance; project-navigation hasta navegación recurrente; ledger-invariant-review
+hasta una necesidad repetible de revisión; RUNBOOK hasta operación/recuperación
+relevantes; agentes especializados hasta responsabilidades recurrentes justificadas.
+No staging/commit/push sin autorización.

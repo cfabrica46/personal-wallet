@@ -4,6 +4,9 @@
 *.db-wal
 *.db-shm
 data/
+# Public, vendored UI guidance only; keep all other data directories ignored.
+!.agents/skills/ui-ux-pro-max/data/
+!.agents/skills/ui-ux-pro-max/data/**
 
 # Go
 server/bin/
@@ -12,6 +15,8 @@ server/coverage.out
 # Node
 web/node_modules/
 web/dist/
+web/test-results/
+web/playwright-report/
 
 # OS / editor
 .DS_Store

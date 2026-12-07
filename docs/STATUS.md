@@ -1,80 +1,253 @@
 # Current status
 
-## Checkpoint — 2026-12-02
+## Checkpoint actual — movimientos de una cuenta, 2026-12-07
 
-- **Milestone:** foundation recovery and approved playbook adoption; not MVP completion.
-- **Approved scope:** harness/docs, explicit SQLite dependency, Go migration/constraint integration tests, localized memory isolation and transaction-lock corrections. No new financial operations.
-- **Modality / C/U/R:** B design approved by owner, autonomous execution inside that increment; C2/U2/R2 (documentation + persistence configuration and integration). Learning objective: understand package boundaries, migrations and transaction/connection behavior.
-- **Git:** `main`, no commits; repository files remain untracked, nothing staged. Initial commit proposed below, not authorized/executed.
-- **Methodology adopted:** AGENTS supersedes whole-MVP autonomy with approved increments, A/B/C (B default), C/U/R, collaborative material decisions, learning/manual checkpoints, Documentation Impact Assessment, proportional DoD, semi-automatic Git and targeted context recovery. Playbook remains in root; financial spec remains primary.
+- **Owner:** completó sin problemas y aceptó el recorrido previo de aperturas
+  y formularios. Autorizó ingresos/gastos y la especificación de los demás
+  tramos hasta cerrar MVP-01. Modalidad B; C3/U2/R3 (UI, dinero e historia).
+- **Implementado:** registrar ingreso/gasto en una cuenta activa, sin categoría,
+  gasto desde no asignado; ver tipo, saldo exacto, fecha efectiva y registro.
+  Errores conservan datos; intento incierto se recupera al seleccionar la
+  misma cuenta en la misma pestaña. Confirmado + lectura fallida reintenta GET.
+- **Aprendizaje:** `web/src/MovementForm.tsx` → POST en `internal/httpapi/api.go`
+  → `ledger.RecordMovement` → `recordOnce` / `InTx` → evento + leg →
+  `checkDailyCloses` → resultado persistido → GET. Para diagnosticar un
+  rechazo retroactivo, comparar el primer cierre indicado, no solo saldo actual.
+  Agrupar por día evita inventar solvencia intradía; acumulador exacto antes
+  de verificar int64 al cierre. 0003 conserva claves/resultados de apertura.
+- **Evidencia:** TDD inicial rojo por ausencia de `RecordMovement`. En `server/`,
+  `go test -race -count=1 ./...`, `go build ./...`, `go vet ./...`,
+  `go mod verify`: PASS; `gofmt -l cmd internal`: vacío. Cobertura de rechazo,
+  overflow posterior, competencia por saldo, retry simultáneo, fallo inducido,
+  migración desde 0002 y rechazo de origen sin escrituras.
+- En `web/`: `npm test` (2), `npm run build`, `npm run test:e2e` (13 Chromium):
+  PASS. Cuatro combinaciones compilado/Vite × IP/localhost con movimientos
+  reales; reintento después de respuesta perdida/reinicio; GET fallido tras
+  POST confirmado; foco de error y ancho móvil. Screenshot móvil inspeccionado.
+  Solo Chromium; sin afirmación WCAG completa ni prueba de restauración.
+- **DIA:** README (arranque, handoff), arquitectura (replay/cierres),
+  [Tracker](specs/financial-tracker.md) (contrato actual, trazabilidad y
+  contratos propuestos hasta FT-12), STATUS. Reglas de dominio y ADRs siguen
+  vigentes. Skills: domain-discovery; frontend-design para integrar el
+  formulario en detalle; ui-ux-pro-max y web-design-guidelines para errores,
+  foco, etiquetas y revisión. Sin nuevas dependencias.
+- **Siguiente salida:** owner contrasta el [recorrido de movimientos](../README.md#validación-manual-ingresos-y-gastos--pendiente)
+  con observados. Transferencias es el siguiente tramo especificado; no
+  implementadas. Cierres requieren leer el historial de la cuenta; datos solo
+  sintéticos hasta restauración verificada.
+- **Git:** sobre `main` con trabajo previo, nada staged. Propuesta de commit
+  sobre el baseline de aperturas, pendiente de autorización:
+  `feat: record account income and expenses with daily balance checks`.
+  Incluir solo el delta del incremento: `README.md`, `docs/{STATUS,ARCHITECTURE}.md`,
+  `docs/specs/financial-tracker.md`, `server/internal/httpapi/{api,api_test}.go`,
+  `server/internal/ledger/{accounts,movements,movements_test,replay}.go`,
+  `server/internal/sqlite/db_test.go`, migración `0003_movement_replay.sql`,
+  `web/src/{MovementForm,forms,main}.tsx` y los tres E2E modificados.
+  Revisar por separado el baseline previo aún sin commit. Excluir bases,
+  artefactos, archivos de sesión y cambios previos ajenos al incremento.
 
-## Verified baseline
+## Checkpoint anterior — UX de formularios, 2026-12-07
 
-- Go 1.26.8; `modernc.org/sqlite v1.40.1` explicitly pinned, transitive versions recorded in `go.mod`/`go.sum`. No vendoring.
-- `money`: existing seven tests pass, including corrected AC4 rates. No financial code or expectations changed.
-- `ledger`: existing helpers compile; no implemented financial mutations or package-local tests. SQLite integration tests exercise its real `InTx` helper.
-- `sqlite`: embedded schema and Go migration mechanism verified with real driver, temporary files/private memory only. Ten integration test functions plus nine constraint subtests.
-- No executable, API, frontend, financial workflows, export/import or backup mechanism. `go build ./...` verifies packages, not application readiness.
+- **Scope aprobado:** placeholders sin valores textuales iniciales, espacio de
+  flechas en selects, errores/foco en contexto y separación de creación confirmada
+  frente a consulta fallida. Modalidad B; C2/U2/R2. No nuevo desarrollo financiero.
+- **Skills aplicadas:** ui-ux-pro-max (forms/error summary/preserve input/focus),
+  web-design-guidelines (revisión de UI/accesibilidad). Instrucciones vigentes
+  reutilizadas; reglas bundled releídas. frontend-design no exigió rediseño,
+  paleta/fuentes/librerías nuevas. Sin búsquedas remotas ni nuevos artefactos de diseño.
+- **Implementado:** nombre/importe/timezone vacíos con placeholders y labels.
+  Timezone detectada es una sugerencia con botón explícito. Cero requiere `0`;
+  nombre/importe se limpian solo después de creación confirmada.
+- **Feedback:** field errors con aria-invalid/describedby, foco al único inválido
+  o resumen enlazado para varios; errores generales junto al envío; valores
+  conservados. Nombre duplicado no se borra por blur. Sin errores prematuros
+  en campos vacíos no enviados.
+- **Requests:** `api.ts` conserva code/field ya existentes; `forms.tsx` separa
+  estados de setup, envío y lectura. Mantiene key/body de intentos inciertos;
+  ante POST confirmado + GET fallido muestra éxito y reintenta solo GET.
+- **Selects:** nativos, chevron SVG decorativo/pointer-events:none, espacio de
+  texto/flecha y fallback nativo forced-colors; semántica/teclado conservados.
+- **TDD/regresión:** test inicial reprodujo timezone prellenada en vez de vacío.
+  Siete casos UX nuevos en `form-ux.spec.ts` + fixture temporal sintética.
+  La secuencia de teclas del popup nativo fue dependiente de plataforma; se
+  verificó typeahead nativo con teclado sin reemplazarlo por selectOption ni
+  cambiar la expectativa USD.
+- **Validación:** `npm test` (2), `npm run build` (TypeScript/Vite),
+  `npm run test:e2e` (12 Chromium): PASS final. Suite incluye 7 UX + los 5
+  existentes (UI compilada/Vite × IP/localhost, lost-response/reinicio/precisión).
+  `go test -race -count=1 ./...`, `go build ./...`, `go vet ./...`: PASS.
+- **Revisión visual/accesibilidad:** screenshots desktop/móvil/forced-colors
+  inspeccionados; foco, labels, mensajes y ausencia de overflow comprobados.
+  Contraste calculado: ayuda 4.96:1, error 6.04:1, borde 3.18:1, foco 8.11:1
+  frente a fondos correspondientes. No se afirma conformidad WCAG completa:
+  lector de pantalla real, Safari/Firefox y teclado móvil nativo pendientes.
+- **DIA:** README (lista funcional/pruebas), Tracker (UX-01–06) y arquitectura
+  actualizados; sin cambios Go/API/SQL/dependencias ni políticas financieras.
+  Cambios previos y skills agregadas por el owner preservados. Sin staging/commit.
+- **Siguiente paso:** owner valida UI con los pasos del README; no continuar con
+  funciones financieras aquí. En una próxima sesión acordar el siguiente tramo
+  del Tracker usando este checkpoint y la spec. Propuesta de commit, no ejecutada:
+  `fix: improve account form input and accessible feedback`.
 
-### Confirmed defects and localized corrections
+## Checkpoint — selección de skills en workflow, 2026-12-06
 
-- Red/green `TestOpenMemoryDatabasesAreIsolated`: original shared-memory DSN leaked settings between two `Open` calls. Removed shared cache; memory is private per physical connection. Pool retains one connection; closing/replacing it loses memory data by SQLite design.
-- Red/green `TestLedgerTransactionAcquiresImmediateWriteLock`: original default BEGIN allowed a second handle to begin before any write. Driver documentation + deferred control test confirm the mismatch with ADR-0002. Added `_txlock=immediate` to both DSNs; second BEGIN now reports SQLITE_BUSY, commit/rollback release the reservation.
-- Migration initialization/repetition, schema presence, failure rollback, close/reopen persistence, WAL on file databases, FK on replacement connections and representative CHECK/UNIQUE/FK constraints verified. No schema or financial policy changes.
+- **Scope autorizado:** incorporar en AGENTS un chequeo de skills al iniciar
+  tareas o cambiar materialmente el alcance y una verificación al cierre.
+- **Modalidad / C/U/R:** A; C1/U1/R1, cambio documental localizado.
+  Aprendizaje: seleccionar por propósito sin cargar todo el catálogo.
+- **Regla:** cargar el conjunto mínimo aplicable, respetar solicitudes explícitas,
+  reutilizar instrucciones vigentes y declarar skills faltantes. Mapeo para dominio,
+  diseño, exploración UX, revisión de UI y soporte/reportes de OpenCode.
+- **Límites:** no amplía permisos ni sustituye E2E o aceptación owner; admite
+  tareas sin skill aplicable. Sin cambios de código ni nuevas skills.
+- **DIA:** AGENTS y STATUS; revisión documental y `git diff --check`.
+  Verificación de aplicación de la regla en una próxima tarea pendiente;
+  sin staging, commit ni push.
 
-## Actual commands and results
+## Checkpoint — skills de interfaz, 2026-12-06
 
-Executed from `server/` in this checkpoint:
+- **Scope autorizado:** agregar `frontend-design`, `web-design-guidelines` y
+  `ui-ux-pro-max` al proyecto, sin rediseño ni cambios de aplicación.
+- **Modalidad / C/U/R:** A; C2/U2/R1 por integración local de fuentes externas y
+  scripts, sin modificar dinero ni datos. Aprendizaje: selección y límites de
+  recomendaciones de diseño.
+- **Incluido:** fuentes fijadas y licencias/atribución documentadas en README;
+  UI/UX Pro Max incluye scripts, referencias y datos, no tests o validador upstream.
+  Sin instaladores, hooks, dependencias de app ni archivos de diseño generados.
+- **Verificado:** OpenCode detecta y carga las tres; búsquedas locales sintéticas
+  de design system y React ejecutadas; SHA-256 de reglas Vercel coincide.
+  La primera búsqueda sugirió contenido de marketing y fuentes externas:
+  son propuestas no aceptadas, no una dirección visual aprobada.
+- **Límites:** no auditoría exhaustiva de scripts/datos ni pruebas de UI;
+  aceptación owner pendiente. El checkpoint previo y su validación manual
+  continúan vigentes; no se autorizó el siguiente incremento financiero.
+- **DIA:** README y STATUS actualizados; `.gitignore` permite solo el catálogo
+  público de la skill pese a la regla general `data/`. Sin cambios a specs,
+  aplicación ni ADR.
+  Sin staging, commit ni push.
 
-| Command | Result |
-|---|---|
-| `go version` | `go1.26.8 darwin/arm64` |
-| `go list -m -json modernc.org/sqlite@v1.40.1` | Version exists, Go requirement 1.24.0, compatible with current toolchain |
-| `go get modernc.org/sqlite@v1.40.1` / `go mod tidy` | Success; dependency and checksums recorded |
-| `go doc modernc.org/sqlite.Driver.Open` | Confirms deferred default and supported `_txlock=immediate` |
-| `go test -count=1 -v ./internal/sqlite` | Initially failed the two regression tests above; passed after DSN corrections (before addition of rollback-release test) |
-| `go test ./...` | PASS; ledger reports no package-local tests |
-| `go build ./...` | PASS (packages only) |
-| `go vet ./...` | PASS |
-| `go test -race -count=1 -v ./...` | PASS: seven money tests + ten SQLite tests and nine constraint subtests; no races detected |
-| `go test -count=10 ./internal/sqlite` | PASS over ten consecutive runs |
-| `go mod verify` | All modules verified |
-| `gofmt -w internal/sqlite/db.go internal/sqlite/db_test.go` | Applied formatting |
-| `gofmt -l internal` | No output |
+## Checkpoint anterior — corrección de origen y workflow, 2026-12-06
 
-Git closure review: 18 untracked files, no staged/tracked changes, no ignored
-artifacts reported. Whitespace checks against `/dev/null` passed for all 18
-files (initial repository has no tracked diff); no staging or commit performed.
+- **Scope:** corregir forbidden_origin al crear cuentas, añadir regresión E2E
+  de los modos documentados y exigir checklist funcional antes de manual owner.
+  C2/U2/R2; corrección local, sin nuevas operaciones ni cambios financieros.
+- **Reproducido:** E2E de acceso compilado por localhost falló con HTTP 403.
+  La allowlist inicial contenía solo el IP concreto del listener; el E2E anterior
+  no cubría localhost ni Vite. Sin `-dev`, un POST desde Vite también debe
+  rechazarse por diseño aunque GET proxied funcione.
+- **Corregido:** aliases loopback exactos en el puerto efectivo; Vite opt-in en
+  puerto exacto con `-dev`/`-dev-port` (5173 por defecto). Proxy conserva Origin.
+  No CORS wildcard ni confianza en X-Forwarded-Host. El 403 identifica el campo
+  rechazado y explica cómo arrancar el modo correcto.
+- **Validación ejecutada:** `go test -race -count=1 ./...`, `go build ./...`,
+  `go vet ./...`: PASS; `gofmt -l cmd internal`: vacío. `npm test` (2 tests),
+  `npm run build`, `npm run test:e2e`: PASS.
+- **E2E Chromium: 5/5:** original (precisión/retry/reinicio) + cuatro combinaciones
+  compilado/Vite × IP/localhost. Las cuatro configuran timezone y crean una
+  cuenta mediante PUT/POST reales de navegador sin interceptarlos.
+- **Seguridad negativa:** tests Go mantienen rechazos de Host/Origin externo,
+  null, puerto/esquema incorrectos, dev sin habilitar, metadata cross-site y
+  forwarded host falso; rechazos sin escrituras financieras.
+- **Workflow:** AGENTS exige E2E antes de handoff, bloqueo explícito si falla,
+  listado de funciones añadidas/corregidas/disponibles, comandos/URL y pasos con
+  resultados esperados antes de invitar al owner. README contiene esa lista.
+- **Owner/manual:** pendiente de repetir con procesos reiniciados y el modo
+  correcto. Si quedó un intento incierto, conservar key/body y reintentar desde
+  la misma pestaña/URL; no borrar storage ni bases. No declarar aceptación owner.
+- **DIA:** AGENTS, README, STATUS, arquitectura y Tracker actualizados; código
+  limitado a configuración/guard de origen/proxy y tests. Dependencias y datos
+  existentes preservados; sin staging/commit/push.
 
-Tests do not prove financial operation atomicity/idempotent replay, crash durability,
-process restart, backup/restore, production readiness or security completeness.
+## Baseline anterior — primer recorrido ejecutable, 2026-12-03
 
-## Actionable pending work — not fixed in recovery
+- **Scope autorizado:** incorporar contrato e implementar timezone → cuenta/apertura
+  → saldo/historial → retry/reinicio. No autorización para continuar con el resto
+  del Tracker, ni staging/commit/push.
+- **Modalidad / C/U/R:** B, diseño aprobado; C3/U2/R3 por UI/API/persistencia y dinero.
+- **Git de entrada:** `main`, `ed1abc1`; cambios Markdown anteriores y contexto maestro
+  untracked del owner preservados. Nada staged; ningún commit nuevo del agente.
+- **Implementado:** contrato en spec, dominio de apertura, API, ejecutable loopback,
+  React/TypeScript/Vite, migración 0002 y verificación browser real.
+- **Aceptación:** automatizada para el recorrido; owner/manual y learning interactivo
+  pendientes. No equivale a MVP-01 completo ni habilita uso con datos reales.
 
-| Area / file | Existing evidence and next action |
-|---|---|
-| `money/money.go`: `Add`, `Sub`, `Neg` | Direct int64 arithmetic without overflow checks; agree error/range policy and add boundary regression tests before fixing. |
-| `money/money.go`: `Format` | Negates signed minimum, which cannot become positive int64; add MinInt64 regression and choose safe formatting implementation. |
-| `money/money.go`: `Parse` | Unconditionally removes commas (`"1,2"` becomes `"12"`); agree accepted input grammar, test invalid grouping/limits. |
-| `money/money.go`: `PercentFloor`, `Rate` | Inputs not range/sign validated; negative rate half-even not covered by existing tests. Agree domains, rejection and rounding semantics before changes. |
-| `ledger/ledger.go` + `sqlite/migrations/0001_init.sql` | Schema permits currency mismatch between leg/account and does not block history UPDATE/DELETE. Design enforcement and invariant tests collaboratively; no currency/immutability fix authorized here. |
-| Accounts/opening, income/expenses/transfers/conversions, funds/allocations | Only schema/helpers exist. Require separately approved financial increments, not baseline-recovery completion. |
+## Funcionalidad y evidencia
 
-Paths above are relative to `server/internal/`. Evidence for money issues is source
-inspection and recovery findings, not newly added failing financial tests.
+- Timezone IANA explícita, fecha efectiva date-only y timestamp de registro UTC.
+  No cambio de timezone tras crear cuentas en este recorrido.
+- Creación de cuenta y apertura (incluida cero) atómica. Saldo derivado de legs;
+  apertura no es income. PEN/USD; moneda inmutable.
+- Minor units int64 en Go/SQLite; strings JSON y BigInt frontend. Parsing UI con
+  punto/sin miles y sin redondeo. Add/Sub detectan overflow; parsing agrupado del
+  helper existente y MinInt64 formatting corregidos sin romper sus casos válidos.
+- Key/payload normalizado/resultado persistidos en la misma transacción.
+  Retry idéntico devuelve IDs originales; otro payload da 409. Concurrencia entre
+  handles y rollback inducido comprobados.
+- UI configura timezone, crea cuentas, lista, muestra detalle e historial.
+  Intentos inciertos conservan key/body en sessionStorage y se congelan hasta retry.
+- 0002 agrega effective_date, timezone, deduplicación, opening único y triggers
+  currency/append-only. 0001 intacta; upgrade de historia sintética probado.
+- Bind loopback, Host/Origin exactos, JSON estricto/acotado, CSP, sin logs de datos.
+  No auth remota ni protección frente a procesos locales maliciosos.
 
-## Owner validation, documentation and next increment
+Tests: `server/internal/{money,ledger,httpapi,sqlite}/*_test.go`,
+`web/tests/money.test.mjs`, `web/tests/e2e/opening.spec.ts`. Trazabilidad parcial
+FT-01/05/06/10 en [Tracker](specs/financial-tracker.md).
 
-- **Automated verification:** complete for this foundation scope.
-- **Learning / owner manual validation:** overview and reproducible scenarios prepared in README; owner execution, interactive onboarding and acceptance **pending**. Do not infer acceptance from agent tests.
-- **Documentation Impact Assessment:** AGENTS, README, STATUS, ADR-0001/0002 and existing domain-discovery skill updated. No new domain spec, skills, agents or architecture/map templates; `docs/specs/domain.md` and root playbook unchanged. Adoption triggers are in README.
-- **Next learning checkpoint:** walk `money` → ledger helpers → `sqlite.Open`/migrate, inspect lock/isolation tests and execute README commands together. Exit: owner can explain responsibility boundaries and observed test guarantees/limits.
-- **Next development proposal, not authorization:** harden money in modality B (optionally owner-written regression test in C), C1/U2/R3. Agree overflow, input grammar and percentage/rate domains; selective TDD; preserve AC4. Accounts/opening come only after a separate approved design.
+## Validación ejecutada
 
-## Initial commit proposal — awaiting authorization
+Desde `server/`:
+- `go test ./...` — PASS durante construcción incremental.
+- `go test -race -count=1 ./...` — PASS; integración con SQLite real.
+- `go build ./...`, `go vet ./...`, `go mod verify` — PASS.
+- `gofmt -l cmd internal` — sin salida tras formatear.
 
-- Message: `chore: establish verified Go SQLite baseline and collaborative harness`
-- Intended files: `.gitignore`, `AGENTS.md`, `AI_ENGINEERING_PLAYBOOK_V0.1.md`, `README.md`, `.agents/skills/domain-discovery/SKILL.md`, `docs/PRODUCT_CONTEXT.md`, `docs/STATUS.md`, `docs/specs/domain.md`, `docs/adr/0001-stack-and-architecture.md`, `docs/adr/0002-ledger-model.md`, `server/go.mod`, `server/go.sum`, `server/internal/money/money.go`, `server/internal/money/money_test.go`, `server/internal/ledger/ledger.go`, `server/internal/sqlite/db.go`, `server/internal/sqlite/db_test.go`, `server/internal/sqlite/migrations/0001_init.sql`.
-- Exclusions: local databases/WAL/SHM, secrets, real data, logs, binaries, dependency caches/vendor/node_modules, empty directories. `go.mod`/`go.sum` are required manifests, not vendored dependency code.
-- Validation: commands above; limitations and owner acceptance remain explicit. This commit would preserve a partial but compiling foundation, not an accepted financial application.
-- No `git add`, commit or push executed.
+Desde `web/`:
+- `npm install`, `npm test` — PASS; dos tests exactitud/input.
+- `npm run build` — PASS, TypeScript + producción Vite.
+- `npx playwright install chromium`, `npm run test:e2e` — PASS final.
+- `npm audit` — 0 vulnerabilidades reportadas (no garantía de seguridad).
+
+El E2E usa importe >Number.MAX_SAFE_INTEGER, simula respuesta perdida después de
+commit, reload/retry sin duplicación, reinicio real del proceso, replay persistido,
+conflicto de key, apertura cero y layout móvil sin overflow horizontal.
+
+Hallazgos corregidos: money overflow/grouping (tests red→green); conflicto ServeMux
+al montar estáticos (regresión HTTP añadida); etiquetas accesibles ambiguas
+(corregidas, browser revalidado). Los tests SQLite ahora esperan dos migraciones
+y proporcionan effective_date: adaptación al esquema, no relajación de expectativas.
+
+## Límites y trabajo pendiente
+
+- No income/expense, transfer/conversion, reversas/adjustments, edición/archivo,
+  categorías/reporting, funds, budgets, commitments o distribución implementados.
+- Sin export/restore: solo datos sintéticos. Close/reopen y reinicio no prueban
+  crash durability ni recuperación de backups.
+- `money.Neg`, PercentFloor y Rate conservan pendientes fuera de este recorrido;
+  no están expuestos por sus operaciones. No declarar todo money endurecido.
+- Migrar fechas legacy copia el prefijo original; no reconstruye timezone.
+  Bases legacy con cuentas y sin timezone requieren revisión de onboarding;
+  no se presenta como import de datos reales.
+- Borrador/retry conserva estado solo en la pestaña; no prometer recuperación
+  tras cerrarla/borrar storage. No recovery de drafts ni manejo de varias
+  instalaciones/dispositivos.
+- El ejecutable no tiene unit tests propios; arranque/shutdown se ejercen por E2E.
+- Solo Chromium automatizado; accesibilidad/otros browsers y aceptación owner
+  siguen pendientes.
+
+## Handoff
+
+- [README](../README.md): arranque real, commands y procedimiento manual.
+- [Arquitectura](ARCHITECTURE.md): creada al existir flujo API/dominio/persistencia;
+  no scaffolding especulativo. ADR-0001/0002 y spec sincronizados.
+- DIA: docs de implementación/contrato actualizados; no nuevos agentes/skills,
+  ni modificación de políticas financieras de features posteriores.
+- Próximo checkpoint: owner ejecuta recorrido del README, inspecciona
+  `main.tsx → api.go → CreateAccount → InTx → SQL` y confirma resultados.
+  Solo después acordar el siguiente tramo (income/expense), no avanzar solo.
+- Propuesta de commit, **no ejecutada**:
+  `feat: add local account opening flow with exact money and idempotency`.
+  Alcance: cambios previos de specs + docs + código/tests Go + nueva migración
+  + fuentes/config/tests web y package-lock + .gitignore. Excluir bases, caches,
+  node_modules, dist, binarios y test-results. Revisar aparte el contexto maestro
+  añadido por el owner. Requiere autorización para staging/commit.

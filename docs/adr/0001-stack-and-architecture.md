@@ -22,4 +22,10 @@ Target architecture: modular monolith with Go backend (`server/`) exposing a RES
 - Implemented: partial `money` and `ledger` packages, embedded SQL schema and Go migration mechanism. Integration tests use the real Go driver with private memory or temporary files.
 - Verified by `internal/sqlite/db_test.go`: schema initialization, repeated migration, close/reopen persistence, migration rollback on failure, representative existing constraints, foreign keys on replacement connections and transaction lock behavior.
 - `:memory:` uses private connection-local storage with one retained pooled connection. Separate `Open` calls are isolated. Closing/replacing that physical connection loses its in-memory data; do not change pool lifetime settings for memory databases.
-- Not implemented: REST API/routing, application executable, frontend or static serving. Schema tables do not imply implemented modules. Recovery tests are not financial operation acceptance tests, backup/restore tests, or proof of crash durability.
+- At the recovery checkpoint REST API/routing, executable, frontend and static serving were not implemented. Schema tables do not imply implemented modules. Recovery tests are not financial operation acceptance tests, backup/restore tests, or proof of crash durability.
+
+## First executable path — 2026-12-03
+- Implemented: stdlib REST handlers, `cmd/wallet`, React 19/Vite 8 frontend and same-origin production static serving. TypeScript 5.9, CSS without UI framework; no router dependency needed for this single-screen path. React Router remains an option, not a prerequisite.
+- JSON money uses canonical minor-unit strings; SQLite/Go retain int64. Frontend conversion/display use BigInt; no floating arithmetic or user amounts in business constants.
+- Real-browser tests use Playwright/Chromium with an actual temporary Go process/SQLite DB; restart and lost-response replay are exercised. Versions are pinned/resolved by package-lock; no global frontend tooling is required.
+- [Implemented architecture](../ARCHITECTURE.md) documents this path, not future Tracker capabilities.

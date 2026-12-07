@@ -1,6 +1,8 @@
 # Personal Wallet — Domain specification
 
-Status: maintained spec. Approved decisions from 2026-11-30 session. Amend here when semantics change; record material alternatives in `docs/adr/`.
+Status: maintained global financial specification. Core decisions were approved in the 2026-11-30 session; account lifecycle and temporal correction policies below were approved during specification alignment (2026-12-02). Approval of these policies is not implementation evidence or authorization to implement code.
+
+Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker](financial-tracker.md). Architecture choices remain in `docs/adr/`. Sections explicitly marked provisional retain earlier interpretations for discussion, not permission to implement unresolved business policy.
 
 ## 1. Vocabulary
 - **Account**: real location of money (bank, cash). Has exactly one currency (PEN or USD), a kind (checking, savings, cash, other) and a liquidity class (`liquid` | `reserved`).
@@ -33,31 +35,49 @@ Status: maintained spec. Approved decisions from 2026-11-30 session. Amend here 
 - **I9 — No hardcoded user data**: no user amounts, names, priorities or dates in business logic.
 
 ## 4. Operation semantics
-- **Opening balance**: special `opening` event with one positive leg. One per account.
+- **Opening balance**: special `opening` event with one zero-or-positive leg and an explicit effective date. Exactly one per account, including accounts opened at zero. It establishes the starting snapshot, not income. Corrections append a linked adjustment with a mandatory reason; never overwrite the opening event.
 - **Income**: one positive leg into an account. Optional category.
 - **Expense**: one negative leg. Funding source is explicit: a fund (reduces that fund's allocation on the same account via a linked allocation entry) or unassigned (default). Rejected if it would make the funding source negative.
 - **Transfer**: two legs, same currency, different accounts. Draws from the source account's **unassigned** balance (allocations do not move automatically; reallocate explicitly). Rejected on insufficient unassigned balance.
 - **Conversion**: per I5. Source amount and fee draw from unassigned balance of the source account.
 - **Adjustment**: single signed leg created from reconciliation (or manual correction) with mandatory reason. Adjustments may expose an over-allocated state (`unassigned < 0`), which the UI must surface as a warning — hiding reality is worse than a red flag. Negative adjustments may not overdraw the account below zero.
-- **Reversal**: new event with mirrored legs (and mirrored linked allocation entries), linked via `reverses_event_id`. An event can be reversed at most once; reversals cannot be reversed. Rejected if it would overdraw an account or a fund (resolve via reallocation first).
+- **Reversal**: new corrective event with mirrored legs (and mirrored linked allocation entries), linked via `reverses_event_id`, mandatory reason and explicit effective date. An event can be reversed at most once; reversals cannot be reversed. Rejected if it would overdraw an account or a fund (resolve via reallocation first). Temporal reporting follows §4b; a real refund is not a corrective reversal.
 - **Allocation / reallocation**: entries in the (fund, account) ledger. Allocation rejected if it exceeds the account's unassigned balance; deallocation/reallocation rejected if it exceeds the fund's allocated amount on that account.
 
-## 5. Income distribution
+### 4a. Account lifecycle — approved
+- An account's currency is immutable. Editing metadata must not rewrite executed amounts, dates or references.
+- Archive only when its current balance is zero and there are no pending references (including planned operations; future fund support must also resolve remaining allocations). Archiving preserves all history and blocks new financial movements.
+- Archived accounts remain represented in historical reports; archiving must never remove wealth or past activity from totals.
+
+### 4b. Effective dates, backdating and corrections — approved
+- Keep the financial **effective date** distinct from the immutable **registration timestamp**. Financial day/period boundaries use an explicit configurable reporting timezone; do not infer it from currency.
+- Executed events cannot have future effective dates relative to the reporting timezone. Future plans belong to expected/planned data, not the executed ledger.
+- Backdating is permitted from the account's opening effective date. Ordinary operations must preserve non-negative balances at every affected **daily close**, not only at the current balance. Check all affected accounts atomically. With date-only input, do not invent an intraday order or claim intraday solvency.
+- Opening corrections and reversals must also respect the supported account-balance policy; auditable corrections are not an overdraft bypass. Reconciliation observations remain distinct from executed adjustments.
+- Corrective reversals use an explicit effective date and retain their actual registration timestamp. Period reporting applies both the original and its corrective effect by their respective effective dates, rather than silently excluding every reversed original.
+- A backdated correction may restate an earlier period. The original, correction, link, reason and registration timestamps remain inspectable; append-only history does not mean reports can never be recalculated.
+- A **real refund** represents newly received money on its actual effective date, linked to the expense. It does not invalidate the original expense and must not be classified as ordinary income. Refund execution is outside the first delivery; its feature contract remains deferred.
+
+## 5. Income distribution — algorithm details provisional
 - Received income generates a **proposed** distribution from rules effective on the received date; nothing executes without confirmation.
 - Semantics: rules sorted by priority (ascending). `fixed` rules take their amount in order while income remains (partially funded when insufficient). `percent` rules then apply their percentage (basis points) **of the amount remaining after fixed rules**, in priority order, floor-rounded. Whatever remains stays unassigned on the receiving account.
 - The confirmed distribution stores lines with the rule version that produced each amount (I7) and creates allocation entries on the receiving account.
 - Editing a rule ends its current version (`effective_to`) and creates a new version sharing a lineage id.
+- Pending before this feature: common vs successive percentage base, excess percentages, priority ties, rule limits, extraordinary/partial income, effective-range boundaries, stale preview and reversal of distributed income. The earlier algorithm above does not settle these ambiguities.
 
-## 6. Budgets and liquidity
+## 6. Budgets and liquidity — feature details provisional
 - A budget limits spending for one category in one currency over a period kind: `monthly` (calendar month), `weekly` (week starting on the configurable week-start day), or `weekend` (Saturday–Sunday of the current week). One active budget per (category, currency) to avoid overlap/double counting.
-- Spent = sum of non-reversed expense events in that category/currency within the period window.
+- Spending reports must preserve original expenses and apply corrective effects by their effective dates (§4b). The previous blanket exclusion of reversed expenses is superseded; precise budget-period behavior belongs in its feature spec.
 - **Operational liquidity** (per currency) = Σ unassigned balances of non-archived `liquid` accounts.
 - **Available to spend** (per currency) = operational liquidity − pending commitments in that currency due before the next expected income date (or all pending commitments if none is expected) − configured liquidity buffer. Negative result = potential shortfall. Commitments linked to a funded fund are excluded (money already reserved) to avoid double counting.
+- Pending before this feature: configurable weekend boundaries, monthly controls with weekly sublimits, budget validity/history, partially funded or competing commitments, liquidity eligibility of reserved money, horizon inclusivity and overdue obligations. In particular, excluding an entire commitment merely because its fund has some money is not an approved general rule. Do not implement this provisional formula as a complete available-to-spend contract.
 
 ## 7. Reconciliation workflow
 1. Record the observed balance of an account at a timestamp; the system snapshots the recorded balance and shows the difference.
 2. An open reconciliation is resolved explicitly: either an auditable `adjustment` event for the difference (with reason) or marking it `explained` with a note (e.g., the missing expense was then recorded manually).
 3. Double-count protection: if an observed balance already includes a purchase, resolving via adjustment aligns the record; the UI warns that subsequently recording that same purchase would deduct it twice. No movement is ever inferred automatically.
+
+Checkpoint/as-of comparison, stale observations, evidence required for explained resolution and negative observations remain pending collaborative design. AC9 describes explicit workflow/warning, not automatic recognition of the same purchase.
 
 ## 8. Acceptance cases (synthetic)
 | # | Given | When | Then |
@@ -72,11 +92,18 @@ Status: maintained spec. Approved decisions from 2026-11-30 session. Amend here 
 | AC8 | Expense 180.50 PEN submitted with idempotency key | Client retries same request | Exactly one event exists |
 | AC9 | Purchase already reflected in observed balance | Reconciliation resolved via adjustment | Recording the purchase again is warned against; nothing is deducted twice automatically |
 | AC10 | Rule "30% of salary → fund A" executed in month 1 | Rule changed to 40% effective month 2 | Month-1 contribution unchanged; month 2 uses 40%; both versions queryable |
+| AC11 | New PEN account | Open at zero on explicit date D | Exactly one zero opening event; balance and ordinary income both zero |
+| AC12 | Account balance positive, or pending references exist | Attempt archive | Rejected; balance and history unchanged. With zero balance and no pending references, archive succeeds and new movements are blocked |
+| AC13 | Opening 100 PEN on D1; income 200 on D3 | Record expense 150 effective D2 | Rejected: D2 close would be −50 despite a sufficient current balance. No partial event persists |
+| AC14 | Expense 100 PEN effective in period M1 | Record corrective reversal now, effective in M1 | M1 net expense becomes zero; both events remain, with distinct registration timestamps and a correction reason |
+| AC15 | Expense 100 PEN effective in M1 | Record corrective reversal effective in M2 | M1 expense remains 100; M2 contains a −100 corrective expense effect. Do not erase M1 by filtering out the original |
 
-## 9. Documented conservative interpretations (made autonomously)
+The feature spec maps acceptance cases to planned automatic and owner verification. Cases are expected behavior, not claims that tests or features exist.
+
+## 9. Earlier conservative interpretations and their status
 - Conversion fees are charged in the **source currency** on the source account (typical bank behavior). Destination-side fees are out of MVP scope.
 - Transfers/conversions draw only from unassigned balance; moving reserved money requires an explicit reallocation first.
 - Credit accounts / overdrafts are out of MVP scope: account balances must stay ≥ 0.
-- `weekend` period = Saturday 00:00 through Sunday 23:59:59 of the week containing the reference date.
+- Earlier `weekend` interpretation = Saturday–Sunday. Configurability is required by the product; exact supported boundaries remain pending (§6), not silently fixed by this interpretation.
 - Next-income horizon and commitments are evaluated per currency.
 - Import is allowed only into an empty database (recovery scenario), to protect I4.

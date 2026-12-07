@@ -20,8 +20,13 @@ The event+leg tables already are the source of truth and are append-only; balanc
 - Invariant checks (overdraft, over-allocation) run inside the same transaction that writes the event, using `BEGIN IMMEDIATE` to serialize writers.
 
 ## Recovery clarification — 2026-12-02
-- The schema and balance-query helpers exist; financial mutation operations and their invariant checks do not. Append-only history and account/leg currency consistency are approved requirements, not currently enforced guarantees.
+- At recovery, only schema and balance-query helpers existed; financial mutations/checks were absent. Append-only history and account/leg currency consistency were requirements, not enforced guarantees at that checkpoint.
 - Evidence: the selected driver's `Driver.Open` documentation says `DB.Begin()` defaults to deferred unless `_txlock` is set. The control test `TestDriverDefaultTransactionIsDeferred` confirms two default transactions can begin before either writes.
 - The initial lock regression test failed: a second handle could begin a transaction while `ledger.Service.InTx` was active. Recovery adds `_txlock=immediate` to SQLite DSNs. The same test now confirms `SQLITE_BUSY` on the second handle before any first-transaction write and success after commit.
 - This implements the existing decision without changing `ledger` or financial policy. It applies to transactions on handles returned by `sqlite.Open`, including migrations and read-only transaction bodies; it can reduce read-transaction concurrency. `NewService` accepts arbitrary `*sql.DB`, so callers bypassing this opener must configure equivalent behavior themselves.
 - `TestMigrationFailureRollsBack` checks transactional DDL rollback; it does not prove transfer atomicity or idempotent replay. Those remain pending financial acceptance tests.
+
+## First opening operation — 2026-12-03
+- `CreateAccount` now writes account + opening event + leg + persisted idempotency result atomically. Replay, payload conflict, induced rollback and concurrent duplicate requests are tested; transfer/conversion implementations remain absent.
+- Migration 0002 adds account-currency/financial-history triggers and opening uniqueness. These complement the typed service; they do not make arbitrary external SQL a complete financial API.
+- New operations preserve the date-only effective date separately from UTC registration time. No new accounting model or overdraft policy was introduced.

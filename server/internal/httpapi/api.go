@@ -1,0 +1,170 @@
+// Package httpapi maps transport contracts to ledger services; it owns no balances.
+package httpapi
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+
+	driver "modernc.org/sqlite"
+	"personal-wallet/server/internal/ledger"
+)
+
+func send(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+func failure(w http.ResponseWriter, err error) {
+	var p *ledger.Problem
+	if !errors.As(err, &p) {
+		p = &ledger.Problem{Code: "internal_error", Message: "No se pudo completar la operación.", Status: 500}
+		var dbErr *driver.Error
+		if errors.As(err, &dbErr) && (dbErr.Code()&255 == 5 || dbErr.Code()&255 == 6) {
+			p = &ledger.Problem{Code: "database_busy", Message: "La base está ocupada. Reintenta con la misma key.", Status: 503}
+		}
+	}
+	send(w, p.Status, map[string]any{"error": p})
+}
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		failure(w, &ledger.Problem{Code: "invalid_json", Message: "Se requiere application/json.", Status: 400})
+		return false
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	d.DisallowUnknownFields()
+	err = d.Decode(v)
+	if err == nil {
+		var extra any
+		if d.Decode(&extra) != io.EOF {
+			err = errors.New("trailing JSON")
+		}
+	}
+	if err != nil {
+		failure(w, &ledger.Problem{Code: "invalid_json", Message: "JSON inválido, demasiado grande o con campos desconocidos.", Status: 400})
+		return false
+	}
+	return true
+}
+
+// New allows only explicit local hosts/origins. No wildcard CORS or cookies.
+func New(s *ledger.Service, origins []string, staticDir string) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.Settings()
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
+	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Timezone string `json:"timezone"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		v, err := s.ConfigureTimezone(in.Timezone)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
+	mux.HandleFunc("POST /api/accounts", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.CreateAccountInput
+		if !decode(w, r, &in) {
+			return
+		}
+		v, err := s.CreateAccount(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		w.Header().Set("Location", "/api/accounts/"+v.AccountID)
+		send(w, 201, v)
+	})
+	mux.HandleFunc("GET /api/accounts", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.Accounts()
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
+	mux.HandleFunc("GET /api/accounts/{id}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.Account(r.PathValue("id"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
+	mux.HandleFunc("POST /api/accounts/{id}/events", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.MovementInput
+		if !decode(w, r, &in) {
+			return
+		}
+		v, err := s.RecordMovement(r.PathValue("id"), in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, v)
+	})
+	mux.HandleFunc("GET /api/accounts/{id}/events", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.Events(r.PathValue("id"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		failure(w, &ledger.Problem{Code: "not_found", Message: "Ruta no encontrada.", Status: 404})
+	})
+	if staticDir != "" {
+		files := http.FileServer(http.Dir(staticDir))
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
+				w.WriteHeader(405)
+				return
+			}
+			files.ServeHTTP(w, r)
+		})
+	}
+	hosts := map[string]bool{}
+	allowed := map[string]bool{}
+	for _, origin := range origins {
+		u, err := url.Parse(origin)
+		if err == nil {
+			hosts[u.Host] = true
+			allowed[origin] = true
+		}
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+		field := ""
+		if !hosts[r.Host] {
+			field = "host"
+		} else if r.Header.Get("Origin") != "" && !allowed[r.Header.Get("Origin")] {
+			field = "origin"
+		} else if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			field = "sec_fetch_site"
+		}
+		if field != "" {
+			failure(w, &ledger.Problem{Code: "forbidden_origin", Field: field, Message: "Host u origen no autorizado. Usa la URL local del servidor; si usas Vite, inicia el backend con -dev y el puerto correspondiente.", Status: 403})
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}

@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { api, type Settings, type Account, type FinancialEvent } from './api'
+import { AccountForm, TimezoneForm } from './forms'
+import { MovementForm } from './MovementForm'
+import { formatMoney } from './money.mjs'
+import './style.css'
+
+const eventNames: Record<string, string> = { opening: 'Saldo inicial', income: 'Ingreso', expense: 'Gasto' }
+
+function App() {
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [selected, setSelected] = useState<Account | null>(null)
+  const [events, setEvents] = useState<FinancialEvent[]>([])
+  const [loading, setLoading] = useState(true)
+  const [reading, setReading] = useState(false)
+  const [openingBusy, setOpeningBusy] = useState(false)
+  const [movementBusy, setMovementBusy] = useState(false)
+  const locked = reading || openingBusy || movementBusy
+  const [loadError, setLoadError] = useState('')
+  const [readError, setReadError] = useState('')
+  const [readTarget, setReadTarget] = useState<string | undefined>()
+
+  async function refresh(id?: string) {
+    const [s, list] = await Promise.all([api<Settings>('/settings'), api<Account[]>('/accounts')])
+    setSettings(s); setAccounts(list)
+    if (id) {
+      const [account, history] = await Promise.all([api<Account>(`/accounts/${id}`), api<FinancialEvent[]>(`/accounts/${id}/events`)])
+      setSelected(account); setEvents(history)
+    }
+  }
+  async function initialLoad() {
+    setLoading(true); setLoadError('')
+    try { await refresh() } catch { setLoadError('No pudimos cargar la aplicación local. Comprueba que el backend está encendido y reintenta.') } finally { setLoading(false) }
+  }
+  useEffect(() => { void initialLoad() }, [])
+  async function selectAccount(id?: string) {
+    setReading(true); setReadError(''); setReadTarget(id)
+    try { await refresh(id) } catch { setReadError('No pudimos actualizar los datos. Reintenta la consulta; no se ha enviado ninguna operación financiera.') } finally { setReading(false) }
+  }
+
+  return <div className="shell">
+    <a className="skip-link" href="#main-content">Ir al contenido</a>
+    <header><a className="brand" href="/"><span aria-hidden="true">◈</span><span>Personal Wallet</span></a><span className="badge">LOCAL · DEMO SINTÉTICA</span></header>
+    <main id="main-content" tabIndex={-1}>
+      <div className="heading">
+        <div><p className="eyebrow">FINANCIAL TRACKER / 01</p><h1>Tu dinero, con claridad.</h1><p className="muted">Cuentas reales. Saldos registrados. Historia que puedes explicar.</p></div>
+        {settings?.timezone && <span className="timezone">{settings.timezone}<br /><small>{settings.today}</small></span>}
+      </div>
+      <aside className="notice">Demo local. Usa solo datos ficticios. Puedes registrar ingresos y gastos; las correcciones y la recuperación de backups siguen pendientes.</aside>
+      {loadError && <div role="alert" className="message error">{loadError}<button type="button" onClick={initialLoad}>Reintentar carga</button></div>}
+      {loading ? <p role="status">Cargando cuentas…</p> : !settings ? <p>No se pudo conectar con la aplicación local.</p> : !settings.timezone ?
+        <TimezoneForm onConfigured={setSettings} /> :
+        <div className="grid">
+          <section className="card" aria-busy={reading}>
+            <div className="section-title"><h2>Tus cuentas</h2><span className="count">{accounts.length}</span></div>
+            {readError && <div role="alert" className="message error">{readError}<button type="button" disabled={locked} onClick={() => selectAccount(readTarget)}>Reintentar consulta</button></div>}
+            {accounts.length === 0 ? <div className="empty"><span aria-hidden="true">↗</span><h3>Un comienzo ordenado</h3><p>Crea tu primera cuenta y registra cuánto tenía en la fecha de apertura.</p></div> :
+              <div className="accounts">{accounts.map(account => <button type="button" className={`account ${selected?.id === account.id ? 'selected' : ''}`} key={account.id} onClick={() => selectAccount(account.id)} disabled={locked} aria-pressed={selected?.id === account.id}>
+                <span><strong>{account.name}</strong><small>{account.currency} · {account.liquidity === 'liquid' ? 'Líquida' : 'Reservada'}</small></span>
+                <b>{formatMoney(account.balance_minor, account.currency)}</b>
+              </button>)}</div>}
+            {selected && <div className="history" id="account-detail">
+              <p className="eyebrow">SALDO REGISTRADO</p><h3>{selected.name}</h3>
+              <p className="balance">{formatMoney(selected.balance_minor, selected.currency)}</p><h3>Historial</h3>
+              <p className="muted">La apertura establece el saldo; no es un ingreso.</p>
+              <div className="table-scroll"><table><thead><tr><th scope="col">Evento</th><th scope="col">Fecha efectiva</th><th scope="col">Importe</th></tr></thead>
+                 <tbody>{events.map(event => <tr key={event.id}><td>{eventNames[event.kind] ?? event.kind}<small>Registrado: {event.created_at}</small></td><td>{event.effective_date}</td><td>{formatMoney(event.amount_minor, event.currency)}</td></tr>)}</tbody>
+               </table></div>
+               <fieldset disabled={reading || openingBusy}>
+                 <MovementForm key={selected.id} account={selected} today={settings.today || ''} onRecorded={refresh} onBusy={setMovementBusy} />
+               </fieldset>
+            </div>}
+          </section>
+          <fieldset disabled={reading || movementBusy}>
+            <AccountForm today={settings.today || ''} onCreated={refresh} onBusy={setOpeningBusy} />
+          </fieldset>
+        </div>}
+      <footer>Los saldos se muestran por cuenta y moneda. No representan capacidad de gasto planificada.</footer>
+    </main>
+  </div>
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
