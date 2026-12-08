@@ -1,0 +1,32 @@
+import { expect } from '@playwright/test'
+import { test } from './ui-fixture'
+
+test('a lost allocation response can be recovered after reload without reserving twice', async ({page, appURL}) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto(appURL)
+  await page.getByLabel('Timezone', { exact: true }).fill('Etc/UTC')
+  await page.getByRole('button', { name: 'Confirmar timezone' }).click()
+  await page.getByLabel('Nombre de cuenta').fill('Caja demo')
+  await page.getByLabel('Saldo inicial', { exact: true }).fill('20')
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click()
+  const wallet = page.getByRole('region', { name: 'Cuentas virtuales' })
+  await wallet.getByText('Abrir cuenta virtual', { exact: true }).click()
+  await wallet.getByLabel('Nombre virtual').fill('Viajes demo')
+  await wallet.getByRole('button', { name: 'Crear cuenta virtual' }).click()
+  await expect(wallet.getByRole('status')).toHaveText('Cuenta virtual creada.')
+  await wallet.getByText('Distribuir dinero', { exact: true }).click()
+  await wallet.getByLabel('Hacia').selectOption({ label: 'Viajes demo' })
+  await wallet.getByLabel('Importe a distribuir').fill('12')
+  await page.route('**/api/allocations', async route => {
+    expect((await route.fetch()).status()).toBe(201)
+    await route.abort()
+  }, { times: 1 })
+  await wallet.getByRole('button', { name: 'Registrar distribución' }).click()
+  await expect(wallet.getByRole('alert')).toContainText('confirmar')
+  await page.reload()
+  await wallet.getByRole('button', { name: /Reintentar envío pendiente/ }).click()
+  await expect(wallet.getByRole('status')).toHaveText('Distribución registrada.')
+  await expect(wallet.getByText('Viajes demo · S/ 12.00', { exact: true })).toBeVisible()
+  await expect(wallet.locator('.wallet-totals')).toContainText('Sin asignar: S/ 8.00')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})

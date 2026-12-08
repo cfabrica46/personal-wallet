@@ -158,8 +158,8 @@ funcional/esperados antes de solicitar validación manual.
 
 Desde el detalle de una cuenta activa: elegir ingreso o gasto, introducir una
 magnitud estrictamente positiva en la moneda indicada y una fecha efectiva.
-En este tramo no hay categorías ni selección de fondos: el gasto usa el saldo
-no asignado. Historial: tipo real, importe con signo, moneda, fecha y hora de
+No hay categorías. Desde MVP-02 el gasto usa el saldo sin asignar por moneda
+o `fund_id` opcional de una cuenta virtual de esa moneda. Historial: tipo real, importe con signo, moneda, fecha y hora de
 registro separadas. La apertura sigue siendo un evento distinto.
 
 `POST /api/accounts/{id}/events` con `Idempotency-Key` y JSON
@@ -182,7 +182,7 @@ concurrentes que no caben juntos, overflow posterior y reintento sin duplicació
 
 | Tramo / flujo en navegador | Datos y efecto confirmado | Rechazos / evidencia de salida |
 |---|---|---|
-| Transferencia: seleccionar origen, destino y confirmar resumen | Cuentas activas distintas, moneda común, importe positivo, fecha y key. Un evento con débito y crédito iguales. Historial en ambas cuentas, sin ingreso ni gasto ordinarios. | Rechazar misma cuenta, monedas distintas, saldo no asignado insuficiente o cierre inválido. FT-02/03/05/11: fixture A/B, fallo entre legs, retry después de reinicio; total por moneda intacto. |
+| Transferencia: seleccionar origen, destino y confirmar resumen | Cuentas físicas activas distintas, moneda común, importe positivo, fecha y key. Un evento con débito y crédito iguales. Propósitos intactos. | Rechazar misma cuenta, monedas distintas, saldo físico insuficiente o cierre inválido. FT-02/03/05/11: fixture A/B, fallo entre legs, retry después de reinicio; total por moneda intacto. |
 | Conversión: revisar ambos importes y comisión antes de confirmar | Dos cuentas activas en monedas distintas, importes origen y destino ejecutados positivos, comisión origen ≥0, fecha y key. Derivar tasas de los importes exactos (half-even, 4 decimales). Presentar comisión separada. | Rechazar misma moneda, sobregiro al incluir la comisión y overflow en cualquier cierre; rollback de todas las legs. FT-03/04/06: ejemplo USD→PEN y caso sin comisión. |
 | Corrección desde un evento: revisar original, motivo y fecha | Reversa enlazada de evento elegible, con legs opuestas incluidas fees; para apertura, ajuste firmado vinculado. Mostrar original, corrección y timestamps; confirmar con key. | Motivo vacío, segunda reversa, reversa de reversa o cierre inválido: ningún efecto. FT-07/09/12; AC14/15: corregir en mismo periodo y en otro mantiene ambas fechas. Refund real fuera. |
 | Editar o archivar desde detalle | Editar nombre/tipo/liquidez; conservar moneda, IDs e historia. Confirmar archivo solo con saldo cero y sin referencias pendientes. Consultar cuentas archivadas e incluirlas en reportes históricos. | Nombre en conflicto, intento de cambiar moneda o movimiento nuevo sobre archivada: rechazo. FT-08: edición no altera legs; archivo y alta de movimiento concurrentes deben respetar precondiciones. |

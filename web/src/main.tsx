@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { api, type Settings, type Account, type FinancialEvent } from './api'
+import { api, type Settings, type Account, type FinancialEvent, type Wallet } from './api'
+import { VirtualWallet } from './VirtualWallet'
 import { AccountForm, TimezoneForm } from './forms'
 import { MovementForm } from './MovementForm'
 import { formatMoney } from './money.mjs'
@@ -11,13 +12,15 @@ const eventNames: Record<string, string> = { opening: 'Saldo inicial', income: '
 function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [accounts, setAccounts] = useState<Account[]>([])
+  const [wallets, setWallets] = useState<Wallet[]>([])
   const [selected, setSelected] = useState<Account | null>(null)
   const [events, setEvents] = useState<FinancialEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [reading, setReading] = useState(false)
   const [openingBusy, setOpeningBusy] = useState(false)
   const [movementBusy, setMovementBusy] = useState(false)
-  const locked = reading || openingBusy || movementBusy
+  const [walletBusy, setWalletBusy] = useState(false)
+  const locked = reading || openingBusy || movementBusy || walletBusy
   const [loadError, setLoadError] = useState('')
   const [readError, setReadError] = useState('')
   const [readTarget, setReadTarget] = useState<string | undefined>()
@@ -25,6 +28,7 @@ function App() {
   async function refresh(id?: string) {
     const [s, list] = await Promise.all([api<Settings>('/settings'), api<Account[]>('/accounts')])
     setSettings(s); setAccounts(list)
+    if (s.timezone) setWallets(await Promise.all(['PEN','USD'].map(c => api<Wallet>(`/wallet/${c}`))))
     if (id) {
       const [account, history] = await Promise.all([api<Account>(`/accounts/${id}`), api<FinancialEvent[]>(`/accounts/${id}/events`)])
       setSelected(account); setEvents(history)
@@ -51,10 +55,11 @@ function App() {
       <aside className="notice">Demo local. Usa solo datos ficticios. Puedes registrar ingresos y gastos; las correcciones y la recuperación de backups siguen pendientes.</aside>
       {loadError && <div role="alert" className="message error">{loadError}<button type="button" onClick={initialLoad}>Reintentar carga</button></div>}
       {loading ? <p role="status">Cargando cuentas…</p> : !settings ? <p>No se pudo conectar con la aplicación local.</p> : !settings.timezone ?
-        <TimezoneForm onConfigured={setSettings} /> :
+        <TimezoneForm onConfigured={s => {setSettings(s); void selectAccount()}} /> :
+        <><VirtualWallet wallets={wallets} today={settings.today || ''} refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
         <div className="grid">
           <section className="card" aria-busy={reading}>
-            <div className="section-title"><h2>Tus cuentas</h2><span className="count">{accounts.length}</span></div>
+            <div className="section-title"><h2>Cuentas físicas</h2><span className="count">{accounts.length}</span></div>
             {readError && <div role="alert" className="message error">{readError}<button type="button" disabled={locked} onClick={() => selectAccount(readTarget)}>Reintentar consulta</button></div>}
             {accounts.length === 0 ? <div className="empty"><span aria-hidden="true">↗</span><h3>Un comienzo ordenado</h3><p>Crea tu primera cuenta y registra cuánto tenía en la fecha de apertura.</p></div> :
               <div className="accounts">{accounts.map(account => <button type="button" className={`account ${selected?.id === account.id ? 'selected' : ''}`} key={account.id} onClick={() => selectAccount(account.id)} disabled={locked} aria-pressed={selected?.id === account.id}>
@@ -68,15 +73,15 @@ function App() {
               <div className="table-scroll"><table><thead><tr><th scope="col">Evento</th><th scope="col">Fecha efectiva</th><th scope="col">Importe</th></tr></thead>
                  <tbody>{events.map(event => <tr key={event.id}><td>{eventNames[event.kind] ?? event.kind}<small>Registrado: {event.created_at}</small></td><td>{event.effective_date}</td><td>{formatMoney(event.amount_minor, event.currency)}</td></tr>)}</tbody>
                </table></div>
-               <fieldset disabled={reading || openingBusy}>
-                 <MovementForm key={selected.id} account={selected} today={settings.today || ''} onRecorded={refresh} onBusy={setMovementBusy} />
+               <fieldset disabled={reading || openingBusy || walletBusy}>
+                  <MovementForm key={selected.id} account={selected} funds={wallets.find(w => w.currency === selected.currency)?.funds || []} today={settings.today || ''} onRecorded={refresh} onBusy={setMovementBusy} />
                </fieldset>
             </div>}
           </section>
-          <fieldset disabled={reading || movementBusy}>
+          <fieldset disabled={reading || movementBusy || walletBusy}>
             <AccountForm today={settings.today || ''} onCreated={refresh} onBusy={setOpeningBusy} />
           </fieldset>
-        </div>}
+        </div></>}
       <footer>Los saldos se muestran por cuenta y moneda. No representan capacidad de gasto planificada.</footer>
     </main>
   </div>

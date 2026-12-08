@@ -6,10 +6,10 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 
 ## 1. Vocabulary
 - **Account**: real location of money (bank, cash). Has exactly one currency (PEN or USD), a kind (checking, savings, cash, other) and a liquidity class (`liquid` | `reserved`).
-- **Fund**: virtual purpose bucket. Single currency; may hold allocations from multiple accounts of that currency. Never additional wealth.
+- **Virtual account / fund**: a purpose for money in one currency, independent of the physical account holding it. Savings persist; monthly spending accounts send their remainder to the currency's virtual surplus account at the next month boundary. See [Patrimonial Wallet](patrimonial-wallet.md).
 - **Fund group**: configurable classification of funds.
 - **Event (movement)**: executed financial fact. Kinds: `opening`, `income`, `expense`, `transfer`, `conversion`, `adjustment`, `reversal`. Composed of one or more **legs** (account, signed amount, currency, role).
-- **Allocation entry**: signed delta in the (fund, account) relation. Not a money movement; never changes account balances.
+- **Allocation**: change of purpose within one currency. Does not move physical money. Unassigned is a derived amount, not the surplus account.
 - **Budget**: spending limit per category and period. Not an asset.
 - **Commitment**: unpaid obligation. Never affects balances until executed.
 - **Expected income**: planned income; becomes an `income` event when received.
@@ -25,7 +25,7 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 
 ## 3. Invariants
 - **I1 — Exact money**: as §2.
-- **I2 — Conservation per account**: for every account, `unassigned = balance − Σ fund allocations` is derived, never stored. Ordinary operations must keep `unassigned ≥ 0` and `balance ≥ 0`.
+- **I2 — Conservation per currency**: `unassigned = Σ physical balances − Σ virtual balances` within one currency. Ordinary operations preserve nonnegative physical balances, virtual balances and unassigned at each daily close. Never add the physical and virtual views together.
 - **I3 — Only executed counts**: pending/expected/commitments/goals never change recorded balances.
 - **I4 — Uniqueness and atomicity**: each executed event is recorded exactly once (idempotency keys on mutating movement operations). Transfers and conversions are atomic multi-leg events: all legs persist or none.
 - **I5 — Conversion correctness**: a conversion debits the source account `amount_src + fee_src` (fee in source currency, recorded as a separate leg) and credits the destination account `amount_dst` in the destination currency. The transaction rate is `amount_dst / amount_src` (e.g., 740.00 PEN / 200.00 USD = 3.7000 PEN/USD) and the all-in effective rate is `amount_dst / (amount_src + fee_src)` (740.00 / 202.00 ≈ 3.6634 PEN/USD). Both are derived for display; no cross-currency addition ever occurs. The credited amount is **not** ordinary income; the fee stays separately identifiable.
@@ -37,16 +37,16 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 ## 4. Operation semantics
 - **Opening balance**: special `opening` event with one zero-or-positive leg and an explicit effective date. Exactly one per account, including accounts opened at zero. It establishes the starting snapshot, not income. Corrections append a linked adjustment with a mandatory reason; never overwrite the opening event.
 - **Income**: one positive leg into an account. Optional category.
-- **Expense**: one negative leg. Funding source is explicit: a fund (reduces that fund's allocation on the same account via a linked allocation entry) or unassigned (default). Rejected if it would make the funding source negative.
-- **Transfer**: two legs, same currency, different accounts. Draws from the source account's **unassigned** balance (allocations do not move automatically; reallocate explicitly). Rejected on insufficient unassigned balance.
-- **Conversion**: per I5. Source amount and fee draw from unassigned balance of the source account.
+- **Expense**: one negative physical leg, funded by global unassigned (default) or a linked debit to a same-currency virtual account. Both the paying account and funding source must cover it.
+- **Transfer**: two physical legs, same currency, different accounts. Requires sufficient physical balance at source; no virtual purpose changes.
+- **Conversion**: per I5. Source amount and fee require physical coverage and sufficient unassigned in the source currency.
 - **Adjustment**: single signed leg created from reconciliation (or manual correction) with mandatory reason. Adjustments may expose an over-allocated state (`unassigned < 0`), which the UI must surface as a warning — hiding reality is worse than a red flag. Negative adjustments may not overdraw the account below zero.
 - **Reversal**: new corrective event with mirrored legs (and mirrored linked allocation entries), linked via `reverses_event_id`, mandatory reason and explicit effective date. An event can be reversed at most once; reversals cannot be reversed. Rejected if it would overdraw an account or a fund (resolve via reallocation first). Temporal reporting follows §4b; a real refund is not a corrective reversal.
-- **Allocation / reallocation**: entries in the (fund, account) ledger. Allocation rejected if it exceeds the account's unassigned balance; deallocation/reallocation rejected if it exceeds the fund's allocated amount on that account.
+- **Allocation / reallocation**: use the currency's unassigned or a virtual account. Reject insufficient source balance. Monthly remainder stays reserved in Sobrante until spent or explicitly redistributed.
 
 ### 4a. Account lifecycle — approved
 - An account's currency is immutable. Editing metadata must not rewrite executed amounts, dates or references.
-- Archive only when its current balance is zero and there are no pending references (including planned operations; future fund support must also resolve remaining allocations). Archiving preserves all history and blocks new financial movements.
+- Archive a physical account only when its current balance is zero and there are no pending references (including planned operations). Virtual balances are independent of the archived bank. Archiving preserves all history and blocks new financial movements.
 - Archived accounts remain represented in historical reports; archiving must never remove wealth or past activity from totals.
 
 ### 4b. Effective dates, backdating and corrections — approved
@@ -60,15 +60,15 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 
 ## 5. Income distribution — algorithm details provisional
 - Received income generates a **proposed** distribution from rules effective on the received date; nothing executes without confirmation.
-- Semantics: rules sorted by priority (ascending). `fixed` rules take their amount in order while income remains (partially funded when insufficient). `percent` rules then apply their percentage (basis points) **of the amount remaining after fixed rules**, in priority order, floor-rounded. Whatever remains stays unassigned on the receiving account.
-- The confirmed distribution stores lines with the rule version that produced each amount (I7) and creates allocation entries on the receiving account.
+- Semantics: rules sorted by priority (ascending). `fixed` rules take their amount in order while income remains (partially funded when insufficient). `percent` rules then apply their percentage (basis points) **of the amount remaining after fixed rules**, in priority order, floor-rounded. Whatever remains stays unassigned in the receiving currency.
+- The confirmed distribution stores lines with the rule version that produced each amount (I7) and allocates to virtual accounts in the receiving currency.
 - Editing a rule ends its current version (`effective_to`) and creates a new version sharing a lineage id.
 - Pending before this feature: common vs successive percentage base, excess percentages, priority ties, rule limits, extraordinary/partial income, effective-range boundaries, stale preview and reversal of distributed income. The earlier algorithm above does not settle these ambiguities.
 
 ## 6. Budgets and liquidity — feature details provisional
 - A budget limits spending for one category in one currency over a period kind: `monthly` (calendar month), `weekly` (week starting on the configurable week-start day), or `weekend` (Saturday–Sunday of the current week). One active budget per (category, currency) to avoid overlap/double counting.
 - Spending reports must preserve original expenses and apply corrective effects by their effective dates (§4b). The previous blanket exclusion of reversed expenses is superseded; precise budget-period behavior belongs in its feature spec.
-- **Operational liquidity** (per currency) = Σ unassigned balances of non-archived `liquid` accounts.
+- **Operational liquidity**: the earlier per-bank unassigned formula is superseded. MVP-03 must determine how physical liquidity classes and global purpose restrictions interact.
 - **Available to spend** (per currency) = operational liquidity − pending commitments in that currency due before the next expected income date (or all pending commitments if none is expected) − configured liquidity buffer. Negative result = potential shortfall. Commitments linked to a funded fund are excluded (money already reserved) to avoid double counting.
 - Pending before this feature: configurable weekend boundaries, monthly controls with weekly sublimits, budget validity/history, partially funded or competing commitments, liquidity eligibility of reserved money, horizon inclusivity and overdue obligations. In particular, excluding an entire commitment merely because its fund has some money is not an approved general rule. Do not implement this provisional formula as a complete available-to-spend contract.
 
@@ -102,7 +102,7 @@ The feature spec maps acceptance cases to planned automatic and owner verificati
 
 ## 9. Earlier conservative interpretations and their status
 - Conversion fees are charged in the **source currency** on the source account (typical bank behavior). Destination-side fees are out of MVP scope.
-- Transfers/conversions draw only from unassigned balance; moving reserved money requires an explicit reallocation first.
+- Physical transfers preserve purpose; a conversion consumes unassigned in its source currency (§4).
 - Credit accounts / overdrafts are out of MVP scope: account balances must stay ≥ 0.
 - Earlier `weekend` interpretation = Saturday–Sunday. Configurability is required by the product; exact supported boundaries remain pending (§6), not silently fixed by this interpretation.
 - Next-income horizon and commitments are evaluated per currency.

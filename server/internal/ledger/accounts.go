@@ -163,12 +163,10 @@ type Account struct {
 	Liquidity    string         `json:"liquidity"`
 	Archived     bool           `json:"archived"`
 	BalanceMinor string         `json:"balance_minor"`
-	UnassignedMinor string      `json:"unassigned_minor"`
 }
 
 const accountQuery = `SELECT a.id,a.name,a.currency,a.kind,a.liquidity,a.archived,
-	COALESCE(SUM(l.amount ORDER BY l.rowid),0),
-	COALESCE(SUM(l.amount ORDER BY l.rowid),0) - (SELECT COALESCE(SUM(amount),0) FROM allocation_entries WHERE account_id=a.id)
+	COALESCE(SUM(l.amount ORDER BY l.rowid),0)
 	FROM accounts a LEFT JOIN legs l ON l.account_id=a.id`
 
 func (s *Service) Accounts() ([]Account, error) {
@@ -180,7 +178,7 @@ func (s *Service) Accounts() ([]Account, error) {
 	out := []Account{}
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.Name, &a.Currency, &a.Kind, &a.Liquidity, &a.Archived, &a.BalanceMinor, &a.UnassignedMinor); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Currency, &a.Kind, &a.Liquidity, &a.Archived, &a.BalanceMinor); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -189,7 +187,7 @@ func (s *Service) Accounts() ([]Account, error) {
 }
 func (s *Service) Account(id string) (Account, error) {
 	var a Account
-	err := s.DB.QueryRow(accountQuery+` WHERE a.id=? GROUP BY a.id`, id).Scan(&a.ID, &a.Name, &a.Currency, &a.Kind, &a.Liquidity, &a.Archived, &a.BalanceMinor, &a.UnassignedMinor)
+	err := s.DB.QueryRow(accountQuery+` WHERE a.id=? GROUP BY a.id`, id).Scan(&a.ID, &a.Name, &a.Currency, &a.Kind, &a.Liquidity, &a.Archived, &a.BalanceMinor)
 	if err == sql.ErrNoRows {
 		return a, problem(404, "account_not_found", "", "Cuenta no encontrada.")
 	}

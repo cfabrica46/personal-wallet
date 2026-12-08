@@ -1,306 +1,33 @@
 {
-  "id": "ses_dd03304e4ffe9w2ZwpLzNpI6mK",
+  "id": "ses_dacca2afcffet74Iy3DUM4bY5y",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 1076196,
-    "output": 113246,
-    "reasoning": 64067,
+    "input": 171071,
+    "output": 25657,
+    "reasoning": 2211,
     "cache": {
-      "read": 23944730,
-      "write": 60643
+      "read": 3200768,
+      "write": 0
     }
   },
-  "cost": 3.2632475,
+  "cost": 0,
   "time": {
-    "created": 1796098292523,
-    "updated": 1796667878193,
-    "busy": 1796666856051,
-    "idle": 1796667878231,
-    "viewed": 1796667878231
+    "created": 1796692366616,
+    "updated": 1796696807704,
+    "busy": 1796696055237,
+    "idle": 1796696807715,
+    "viewed": 1796696807715
   }
 }
 {
-  "id": "msg_22fccfb6d001K6Y2DCbcdmT8XG",
+  "id": "msg_25335d54b001y9BgPGOKd8H93z",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 2,
-    "output": 212,
+    "input": 8778,
+    "output": 174,
     "reasoning": 0,
-    "cache": {
-      "read": 5450,
-      "write": 6433
-    }
-  },
-  "cost": 0.0964825,
-  "time": {
-    "created": 1796098292592,
-    "firstToken": 1796098295824,
-    "streamed": 1796098297571,
-    "completed": 1796098297584
-  }
-}
-{
-  "id": "msg_22fcd0ef8001SVQSrL1DIoQHBe",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 139,
-    "reasoning": 0,
-    "cache": {
-      "read": 11883,
-      "write": 2330
-    }
-  },
-  "cost": 0.047978,
-  "time": {
-    "created": 1796098297595,
-    "firstToken": 1796098299420,
-    "streamed": 1796098300341,
-    "completed": 1796098300361
-  }
-}
-{
-  "id": "msg_22fcd19ce0016ORJxHOQtjYrT5",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 6075,
-    "reasoning": 3146,
-    "cache": {
-      "read": 14213,
-      "write": 406
-    }
-  },
-  "cost": 0.480358,
-  "time": {
-    "created": 1796098300368,
-    "firstToken": 1796098303004,
-    "streamed": 1796098428878,
-    "completed": 1796098428882
-  }
-}
-{
-  "id": "msg_22fe6a2fc0016b1REHgmYeSyB3",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 73,
-    "output": 142,
-    "reasoning": 10255,
-    "cache": {
-      "read": 5450,
-      "write": 22330
-    }
-  },
-  "cost": 0.805155,
-  "time": {
-    "created": 1796099973889,
-    "firstToken": 1796099976620,
-    "streamed": 1796100121553,
-    "completed": 1796100121828
-  }
-}
-{
-  "id": "msg_22fe8e4e8001cUz9yfRCy6FOw8",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 344,
-    "reasoning": 45,
-    "cache": {
-      "read": 27780,
-      "write": 10594
-    }
-  },
-  "cost": 0.179675,
-  "time": {
-    "created": 1796100121833,
-    "firstToken": 1796100124493,
-    "streamed": 1796100128015,
-    "completed": 1796100128017
-  }
-}
-{
-  "id": "msg_22fe8fd15001pfH3v0H95I5AHE",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 1424,
-    "reasoning": 0,
-    "cache": {
-      "read": 38374,
-      "write": 495
-    }
-  },
-  "cost": 0.1157815,
-  "time": {
-    "created": 1796100128024,
-    "firstToken": 1796100131686,
-    "streamed": 1796100146392,
-    "completed": 1796100146399
-  }
-}
-{
-  "id": "msg_22fe944e60010c27v37S6tGgW8",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 3671,
-    "reasoning": 0,
-    "cache": {
-      "read": 38869,
-      "write": 1445
-    }
-  },
-  "cost": 0.2405015,
-  "time": {
-    "created": 1796100146408,
-    "firstToken": 1796100148676,
-    "streamed": 1796100190947,
-    "completed": 1796100190958
-  }
-}
-{
-  "id": "msg_22fe9f2fe0012616vFKV6dVTeK",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1,
-    "output": 1488,
-    "reasoning": 33,
-    "cache": {
-      "read": 40314,
-      "write": 5002
-    }
-  },
-  "cost": 0.178899,
-  "time": {
-    "created": 1796100190981,
-    "firstToken": 1796100193490,
-    "streamed": 1796100212813,
-    "completed": 1796100212821
-  }
-}
-{
-  "id": "msg_22fea4864001gMPrZFrudw3pIB",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 496,
-    "reasoning": 0,
-    "cache": {
-      "read": 45316,
-      "write": 1621
-    }
-  },
-  "cost": 0.0903985,
-  "time": {
-    "created": 1796100212839,
-    "firstToken": 1796100215411,
-    "streamed": 1796100220741,
-    "completed": 1796100220801
-  }
-}
-{
-  "id": "msg_22fea67880016SWHTarLAfkfEP",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 4531,
-    "reasoning": 27,
-    "cache": {
-      "read": 46937,
-      "write": 608
-    }
-  },
-  "cost": 0.282457,
-  "time": {
-    "created": 1796100220812,
-    "firstToken": 1796100223190,
-    "streamed": 1796100263777,
-    "completed": 1796100263785
-  }
-}
-{
-  "id": "msg_22feb0f7b0017ImgJxtwWMhr6C",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 109,
-    "reasoning": 0,
-    "cache": {
-      "read": 47545,
-      "write": 4646
-    }
-  },
-  "cost": 0.11109,
-  "time": {
-    "created": 1796100263806,
-    "firstToken": 1796100266171,
-    "streamed": 1796100266942,
-    "completed": 1796100267989
-  }
-}
-{
-  "id": "msg_22feb1fda001govtV06t35u2Pz",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 4471,
-    "reasoning": 25,
-    "cache": {
-      "read": 52191,
-      "write": 137
-    }
-  },
-  "cost": 0.2787235,
-  "time": {
-    "created": 1796100267995,
-    "firstToken": 1796100270425,
-    "streamed": 1796100306860,
-    "completed": 1796100306868
-  }
-}
-{
-  "id": "msg_22febb7c7001Rdz79IL7UZWJW4",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2,
-    "output": 2356,
-    "reasoning": 2563,
-    "cache": {
-      "read": 52328,
-      "write": 4596
-    }
-  },
-  "cost": 0.355748,
-  "time": {
-    "created": 1796100306891,
-    "firstToken": 1796100308343,
-    "streamed": 1796100360621,
-    "completed": 1796100360628
-  }
-}
-{
-  "id": "msg_23967595e001cukksxzccm9TUF",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 28833,
-    "output": 177,
-    "reasoning": 16,
     "cache": {
       "read": 0,
       "write": 0
@@ -308,293 +35,377 @@
   },
   "cost": 0,
   "time": {
-    "created": 1796259404131,
-    "firstToken": 1796259406912,
-    "streamed": 1796259411186,
-    "completed": 1796259411258
+    "created": 1796692366671,
+    "firstToken": 1796692370594,
+    "streamed": 1796692373411,
+    "completed": 1796692373514
   }
 }
 {
-  "id": "msg_239677543001vgpYd1YfgmKtLi",
+  "id": "msg_25335f011001XTWi8DRK0cYDg9",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 1498,
-    "output": 234,
+    "input": 18078,
+    "output": 161,
     "reasoning": 0,
     "cache": {
-      "read": 28928,
+      "read": 0,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796259411269,
-    "firstToken": 1796259417737,
-    "streamed": 1796259418286,
-    "completed": 1796259418308
+    "created": 1796692373523,
+    "firstToken": 1796692379485,
+    "streamed": 1796692379545,
+    "completed": 1796692379556
   }
 }
 {
-  "id": "msg_2396790d0001LOBovhY4saSbcE",
+  "id": "msg_2533607ae001K8CupOz1iwsUSw",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 11953,
-    "output": 183,
-    "reasoning": 13,
-    "cache": {
-      "read": 30464,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796259418323,
-    "firstToken": 1796259422852,
-    "streamed": 1796259427424,
-    "completed": 1796259428812
-  }
-}
-{
-  "id": "msg_23967b9d7001JVI2k0fnz5V9jE",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 795,
-    "output": 125,
-    "reasoning": 25,
-    "cache": {
-      "read": 42496,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796259428825,
-    "firstToken": 1796259431119,
-    "streamed": 1796259435789,
-    "completed": 1796259435799
-  }
-}
-{
-  "id": "msg_23967d521001Iby4m1jm6Eanqh",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 4650,
-    "output": 807,
-    "reasoning": 156,
-    "cache": {
-      "read": 43264,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796259435811,
-    "firstToken": 1796259437838,
-    "streamed": 1796259457672,
-    "completed": 1796259459159
-  }
-}
-{
-  "id": "msg_2396830610011k1FtvrGzgMBuS",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1078,
-    "output": 121,
-    "reasoning": 435,
-    "cache": {
-      "read": 48768,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796259459172,
-    "firstToken": 1796259462224,
-    "streamed": 1796259479575,
-    "completed": 1796259479584
-  }
-}
-{
-  "id": "msg_239688028001MmZSjzCWeQZqxA",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 159,
-    "output": 2562,
-    "reasoning": 395,
-    "cache": {
-      "read": 50304,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796259479594,
-    "firstToken": 1796259482031,
-    "streamed": 1796259555735,
-    "completed": 1796259555761
-  }
-}
-{
-  "id": "msg_2396f93d3001ANFPeydRzMmbrY",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1329,
-    "output": 22,
+    "input": 5406,
+    "output": 227,
     "reasoning": 0,
     "cache": {
-      "read": 53248,
+      "read": 18048,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796259943383,
-    "firstToken": 1796259946473,
-    "streamed": 1796259946973,
-    "completed": 1796259946995
+    "created": 1796692379569,
+    "firstToken": 1796692387779,
+    "streamed": 1796692387841,
+    "completed": 1796692387892
   }
 }
 {
-  "id": "msg_2396fa1fe001OFIJZ3kjAmbveK",
+  "id": "msg_25336283a001gaQHqMQlQ3eflW",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 1020,
+    "input": 7594,
+    "output": 299,
+    "reasoning": 23,
+    "cache": {
+      "read": 23552,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796692387900,
+    "firstToken": 1796692390453,
+    "streamed": 1796692397062,
+    "completed": 1796692397314
+  }
+}
+{
+  "id": "msg_253364d070017wATmu666Mi26X",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 2223,
+    "output": 369,
+    "reasoning": 0,
+    "cache": {
+      "read": 31360,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796692397321,
+    "firstToken": 1796692406740,
+    "streamed": 1796692406763,
+    "completed": 1796692406899
+  }
+}
+{
+  "id": "msg_253367278001I4b57bGdGWKUGH",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 551,
+    "output": 1172,
+    "reasoning": 19,
+    "cache": {
+      "read": 33792,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796692406908,
+    "firstToken": 1796692409355,
+    "streamed": 1796692437520,
+    "completed": 1796692437544
+  }
+}
+{
+  "id": "msg_25348a23f001apJI5LGSxF1JFd",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 35779,
+    "output": 918,
+    "reasoning": 0,
+    "cache": {
+      "read": 0,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796693598788,
+    "firstToken": 1796693601183,
+    "streamed": 1796693631766,
+    "completed": 1796693631789
+  }
+}
+{
+  "id": "msg_2536e1ddb001lvScXqCf8fHpkT",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 36844,
+    "output": 165,
+    "reasoning": 0,
+    "cache": {
+      "read": 0,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696055270,
+    "firstToken": 1796696060970,
+    "streamed": 1796696061022,
+    "completed": 1796696061077
+  }
+}
+{
+  "id": "msg_2536e349a00158IfCiQS1krmPE",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 15648,
+    "output": 274,
+    "reasoning": 59,
+    "cache": {
+      "read": 36864,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696061084,
+    "firstToken": 1796696065223,
+    "streamed": 1796696075950,
+    "completed": 1796696076343
+  }
+}
+{
+  "id": "msg_2536e703e001tpY7r9f1XjAn6c",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 4497,
+    "output": 518,
+    "reasoning": 184,
+    "cache": {
+      "read": 52736,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696076353,
+    "firstToken": 1796696079409,
+    "streamed": 1796696098266,
+    "completed": 1796696098329
+  }
+}
+{
+  "id": "msg_2536ec61f001ZwGWDlX0ESWg1P",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 233,
+    "output": 456,
+    "reasoning": 7,
+    "cache": {
+      "read": 57728,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696098337,
+    "firstToken": 1796696101281,
+    "streamed": 1796696110521,
+    "completed": 1796696110589
+  }
+}
+{
+  "id": "msg_2536ef603001jNVOW7P6R1JsAF",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 214,
+    "output": 2841,
+    "reasoning": 50,
+    "cache": {
+      "read": 58240,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696110597,
+    "firstToken": 1796696113665,
+    "streamed": 1796696171396,
+    "completed": 1796696171465
+  }
+}
+{
+  "id": "msg_2536fe3d0001kdqSbw9aiqrwvS",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 186,
+    "output": 804,
+    "reasoning": 8,
+    "cache": {
+      "read": 61184,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696171473,
+    "firstToken": 1796696173601,
+    "streamed": 1796696190123,
+    "completed": 1796696190147
+  }
+}
+{
+  "id": "msg_253702ccf001Y83e7BucpGNGoK",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 154,
+    "output": 33,
+    "reasoning": 0,
+    "cache": {
+      "read": 62080,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696190163,
+    "firstToken": 1796696193763,
+    "streamed": 1796696194375,
+    "completed": 1796696194397
+  }
+}
+{
+  "id": "msg_253703d67001N6G4rXMiphaEw2",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 201,
+    "output": 802,
+    "reasoning": 0,
+    "cache": {
+      "read": 62080,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696194409,
+    "firstToken": 1796696196948,
+    "streamed": 1796696213146,
+    "completed": 1796696213216
+  }
+}
+{
+  "id": "msg_2537086e70011p3j5HNG6YOYc2",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 141,
+    "output": 1498,
+    "reasoning": 10,
+    "cache": {
+      "read": 62976,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696213225,
+    "firstToken": 1796696216064,
+    "streamed": 1796696247255,
+    "completed": 1796696247321
+  }
+}
+{
+  "id": "msg_253710c200014VTgbBiU6WnEIL",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 156,
     "output": 225,
-    "reasoning": 18,
-    "cache": {
-      "read": 54400,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796259947010,
-    "firstToken": 1796259950796,
-    "streamed": 1796259956296,
-    "completed": 1796259959795
-  }
-}
-{
-  "id": "msg_2396fd3fb001j5LhFzo6UL80xb",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2578,
-    "output": 53,
     "reasoning": 0,
     "cache": {
-      "read": 55552,
+      "read": 64512,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796259959805,
-    "firstToken": 1796259964343,
-    "streamed": 1796259965268,
-    "completed": 1796259982979
+    "created": 1796696247331,
+    "firstToken": 1796696255994,
+    "streamed": 1796696256553,
+    "completed": 1796696260952
   }
 }
 {
-  "id": "msg_239702e8e001v5qcERJ6JMRhc4",
+  "id": "msg_25371415e001fI9IvaBIFnJAit",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 513,
-    "output": 134,
-    "reasoning": 32,
+    "input": 6201,
+    "output": 1002,
+    "reasoning": 34,
     "cache": {
-      "read": 57984,
+      "read": 64768,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796259982993,
-    "firstToken": 1796259986289,
-    "streamed": 1796259992538,
-    "completed": 1796259993705
+    "created": 1796696260959,
+    "firstToken": 1796696263780,
+    "streamed": 1796696284729,
+    "completed": 1796696284800
   }
 }
 {
-  "id": "msg_239705871001d5L3KzwQaOl0db",
+  "id": "msg_253719e88001VqvAlbDkSfDDUU",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 8779,
-    "output": 2944,
-    "reasoning": 604,
-    "cache": {
-      "read": 58496,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796259993715,
-    "firstToken": 1796259996404,
-    "streamed": 1796260069416,
-    "completed": 1796260069495
-  }
-}
-{
-  "id": "msg_239718083001WFDdY7hkFQryNq",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 192,
-    "output": 51,
-    "reasoning": 0,
-    "cache": {
-      "read": 70656,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260069510,
-    "firstToken": 1796260072706,
-    "streamed": 1796260073925,
-    "completed": 1796260077811
-  }
-}
-{
-  "id": "msg_23971a102001MIf37y5IT1WPqX",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 634,
-    "output": 374,
-    "reasoning": 186,
-    "cache": {
-      "read": 70784,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260077828,
-    "firstToken": 1796260080455,
-    "streamed": 1796260091999,
-    "completed": 1796260092066
-  }
-}
-{
-  "id": "msg_23971d8ae001VGoxjEkSbVV6LS",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 194,
-    "output": 55,
-    "reasoning": 0,
+    "input": 235,
+    "output": 2051,
+    "reasoning": 53,
     "cache": {
       "read": 71808,
       "write": 0
@@ -602,229 +413,229 @@
   },
   "cost": 0,
   "time": {
-    "created": 1796260092081,
-    "firstToken": 1796260095969,
-    "streamed": 1796260096854,
-    "completed": 1796260104286
+    "created": 1796696284810,
+    "firstToken": 1796696287543,
+    "streamed": 1796696330738,
+    "completed": 1796696330850
   }
 }
 {
-  "id": "msg_23972086e0015OPCsEr0HziyGK",
+  "id": "msg_25372527e001TqeEEADRjTAGsF",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 688,
-    "output": 2932,
-    "reasoning": 223,
+    "input": 194,
+    "output": 168,
+    "reasoning": 23,
     "cache": {
-      "read": 71936,
+      "read": 73984,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796260104306,
-    "firstToken": 1796260107302,
-    "streamed": 1796260171595,
-    "completed": 1796260171668
+    "created": 1796696330880,
+    "firstToken": 1796696334964,
+    "streamed": 1796696340329,
+    "completed": 1796696341092
   }
 }
 {
-  "id": "msg_239730fa3001neqaOmxgziPz2f",
+  "id": "msg_253727a6e0014FrtctcQT3XhsI",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 1549,
-    "output": 2173,
-    "reasoning": 183,
+    "input": 4008,
+    "output": 565,
+    "reasoning": 74,
     "cache": {
-      "read": 75648,
+      "read": 74240,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796260171687,
-    "firstToken": 1796260176110,
-    "streamed": 1796260224148,
-    "completed": 1796260224204
+    "created": 1796696341104,
+    "firstToken": 1796696345384,
+    "streamed": 1796696358759,
+    "completed": 1796696358821
   }
 }
 {
-  "id": "msg_23973dcd7001WmIrim2mXireYV",
+  "id": "msg_25372bfb4001UvpwV3MUICNFA3",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 222,
-    "output": 145,
-    "reasoning": 119,
-    "cache": {
-      "read": 79360,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260224217,
-    "firstToken": 1796260227140,
-    "streamed": 1796260233940,
-    "completed": 1796260241686
-  }
-}
-{
-  "id": "msg_239742124001V1H1qGh5gvaMfn",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 843,
-    "output": 1871,
-    "reasoning": 375,
-    "cache": {
-      "read": 79744,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260241702,
-    "firstToken": 1796260244243,
-    "streamed": 1796260293002,
-    "completed": 1796260293076
-  }
-}
-{
-  "id": "msg_23974e9e0001oeuBjRoZzSH1oz",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 173,
-    "output": 355,
-    "reasoning": 410,
-    "cache": {
-      "read": 82688,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260293089,
-    "firstToken": 1796260295549,
-    "streamed": 1796260313466,
-    "completed": 1796260314337
-  }
-}
-{
-  "id": "msg_239753ced001u50ZxKiXObkxl2",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 554,
-    "output": 232,
-    "reasoning": 44,
-    "cache": {
-      "read": 83456,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260314351,
-    "firstToken": 1796260318041,
-    "streamed": 1796260324268,
-    "completed": 1796260324278
-  }
-}
-{
-  "id": "msg_2397563bc001VZOKkpNOTHEOti",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 208,
-    "output": 21,
-    "reasoning": 191,
-    "cache": {
-      "read": 84096,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260324286,
-    "firstToken": 1796260328700,
-    "streamed": 1796260341436,
-    "completed": 1796260341461
-  }
-}
-{
-  "id": "msg_23975a6e6001kbbb04XYTJL478",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 458,
-    "output": 182,
-    "reasoning": 15,
-    "cache": {
-      "read": 84352,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260341481,
-    "firstToken": 1796260343956,
-    "streamed": 1796260348812,
-    "completed": 1796260348883
-  }
-}
-{
-  "id": "msg_23975c3df001fAP1U5idu1F1mW",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 165,
-    "output": 756,
-    "reasoning": 216,
-    "cache": {
-      "read": 84864,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796260348896,
-    "firstToken": 1796260351678,
-    "streamed": 1796260371587,
-    "completed": 1796260371617
-  }
-}
-{
-  "id": "msg_23a34e34d001cZkOeqkpeDjTdZ",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 661,
-    "output": 117,
+    "input": 195,
+    "output": 147,
     "reasoning": 0,
     "cache": {
-      "read": 85888,
+      "read": 78720,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796272874322,
-    "firstToken": 1796272879462,
-    "streamed": 1796272879498,
-    "completed": 1796272879543
+    "created": 1796696358839,
+    "firstToken": 1796696364716,
+    "streamed": 1796696364987,
+    "completed": 1796696367392
   }
 }
 {
-  "id": "msg_23a34f7c0001SOPLFLhO6Xo2m9",
+  "id": "msg_25372e135001Z2aUQMJuoiWiFB",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 4320,
-    "output": 141,
+    "input": 2134,
+    "output": 1509,
+    "reasoning": 8,
+    "cache": {
+      "read": 78848,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696367417,
+    "firstToken": 1796696371892,
+    "streamed": 1796696402347,
+    "completed": 1796696402420
+  }
+}
+{
+  "id": "msg_2537369ff001KH5FRO6yIn27mN",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 492,
+    "output": 29,
+    "reasoning": 130,
+    "cache": {
+      "read": 82304,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696402433,
+    "firstToken": 1796696407810,
+    "streamed": 1796696424817,
+    "completed": 1796696424840
+  }
+}
+{
+  "id": "msg_25373c196001ZBM1wA2YIKrdIF",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 951,
+    "output": 924,
+    "reasoning": 107,
+    "cache": {
+      "read": 82816,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696424857,
+    "firstToken": 1796696427267,
+    "streamed": 1796696447977,
+    "completed": 1796696448054
+  }
+}
+{
+  "id": "msg_253741c42001zwInnghcz6Bjyc",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 256,
+    "output": 853,
+    "reasoning": 87,
+    "cache": {
+      "read": 84608,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696448070,
+    "firstToken": 1796696452752,
+    "streamed": 1796696472343,
+    "completed": 1796696472400
+  }
+}
+{
+  "id": "msg_253747b59001lZ1KTo2Ox8biI1",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 214,
+    "output": 46,
+    "reasoning": 10,
+    "cache": {
+      "read": 85632,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696472412,
+    "firstToken": 1796696478924,
+    "streamed": 1796696482884,
+    "completed": 1796696482904
+  }
+}
+{
+  "id": "msg_25374a464001zIRbPTDUClJqY3",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 294,
+    "output": 80,
+    "reasoning": 28,
+    "cache": {
+      "read": 85760,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696482919,
+    "firstToken": 1796696487988,
+    "streamed": 1796696491486,
+    "completed": 1796696491503
+  }
+}
+{
+  "id": "msg_25374c5fb0014gLVEiQ4Uy3g3x",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 689,
+    "output": 24,
+    "reasoning": 10,
+    "cache": {
+      "read": 86016,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696491518,
+    "firstToken": 1796696495154,
+    "streamed": 1796696497920,
+    "completed": 1796696497941
+  }
+}
+{
+  "id": "msg_25374df23001YXK517015V6Y6C",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 224,
+    "output": 27,
     "reasoning": 0,
     "cache": {
       "read": 86528,
@@ -833,1983 +644,345 @@
   },
   "cost": 0,
   "time": {
-    "created": 1796272879554,
-    "firstToken": 1796272884134,
-    "streamed": 1796272884167,
-    "completed": 1796272884209
+    "created": 1796696497958,
+    "firstToken": 1796696500902,
+    "streamed": 1796696501339,
+    "completed": 1796696501361
   }
 }
 {
-  "id": "msg_23a350a00001sbzAFqDBSJHm4T",
+  "id": "msg_25374ec7b001uFkMb4h7Wu8GXW",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 6779,
-    "output": 195,
-    "reasoning": 96,
-    "cache": {
-      "read": 90880,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796272884227,
-    "firstToken": 1796272885864,
-    "streamed": 1796272893880,
-    "completed": 1796272893896
-  }
-}
-{
-  "id": "msg_23a352fd60019hdVRQEU3eRU6c",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 5515,
-    "output": 3641,
-    "reasoning": 1552,
-    "cache": {
-      "read": 97792,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796272893912,
-    "firstToken": 1796272896312,
-    "streamed": 1796273038110,
-    "completed": 1796273038149
-  }
-}
-{
-  "id": "msg_23a3aa7ce001RRrVVuqHxBe8oH",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 6068,
-    "output": 68,
-    "reasoning": 24,
-    "cache": {
-      "read": 108416,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796273252306,
-    "firstToken": 1796273254809,
-    "streamed": 1796273258595,
-    "completed": 1796273258623
-  }
-}
-{
-  "id": "msg_23a3ac0870018T08b8DkdgQ32K",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 6614,
-    "output": 1066,
+    "input": 208,
+    "output": 44,
     "reasoning": 0,
     "cache": {
-      "read": 114432,
+      "read": 86656,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273258633,
-    "firstToken": 1796273260916,
-    "streamed": 1796273288421,
-    "completed": 1796273288465
+    "created": 1796696501374,
+    "firstToken": 1796696504109,
+    "streamed": 1796696505022,
+    "completed": 1796696505041
   }
 }
 {
-  "id": "msg_23a3e16cb001ipYUGvgF6maOKg",
+  "id": "msg_25374fada001JVubN4O5uRwu7E",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 146,
-    "output": 736,
+    "input": 297,
+    "output": 154,
     "reasoning": 0,
     "cache": {
-      "read": 121984,
+      "read": 86784,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273477326,
-    "firstToken": 1796273479606,
-    "streamed": 1796273498737,
-    "completed": 1796273498757
+    "created": 1796696505053,
+    "firstToken": 1796696508903,
+    "streamed": 1796696511834,
+    "completed": 1796696511854
   }
 }
 {
-  "id": "msg_23a3ffba4001u7vu7OnaBjaOP4",
+  "id": "msg_253751575001HEpDxl8ivyYPoi",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 197,
-    "output": 98,
+    "input": 829,
+    "output": 134,
+    "reasoning": 76,
+    "cache": {
+      "read": 87040,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696511864,
+    "firstToken": 1796696514982,
+    "streamed": 1796696525310,
+    "completed": 1796696525382
+  }
+}
+{
+  "id": "msg_253754a4f001vzae69uoDirKTC",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 168,
+    "output": 121,
     "reasoning": 0,
     "cache": {
-      "read": 122752,
+      "read": 87936,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273601448,
-    "firstToken": 1796273606246,
-    "streamed": 1796273606259,
-    "completed": 1796273606316
+    "created": 1796696525394,
+    "firstToken": 1796696532845,
+    "streamed": 1796696533091,
+    "completed": 1796696538071
   }
 }
 {
-  "id": "msg_23a400ebc001c6V9XNqYhU76hZ",
+  "id": "msg_253757be0001WcRdXYkcqTZu6O",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 6504,
-    "output": 127,
-    "reasoning": 63,
+    "input": 1104,
+    "output": 1279,
+    "reasoning": 39,
     "cache": {
-      "read": 122880,
+      "read": 88064,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273606335,
-    "firstToken": 1796273609176,
-    "streamed": 1796273613944,
-    "completed": 1796273613958
+    "created": 1796696538082,
+    "firstToken": 1796696544082,
+    "streamed": 1796696570828,
+    "completed": 1796696570883
   }
 }
 {
-  "id": "msg_23a402c97001Le0OK2a1WCH4za",
+  "id": "msg_25375fc0e001BfIWz3n7D7uOJF",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 2792,
-    "output": 4779,
-    "reasoning": 367,
+    "input": 2860,
+    "output": 751,
+    "reasoning": 84,
     "cache": {
-      "read": 129408,
+      "read": 90368,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273613978,
-    "firstToken": 1796273615717,
-    "streamed": 1796273720646,
-    "completed": 1796273720735
+    "created": 1796696570897,
+    "firstToken": 1796696573455,
+    "streamed": 1796696590287,
+    "completed": 1796696590354
   }
 }
 {
-  "id": "msg_23a41cdc0001SjzextJ211YnlF",
+  "id": "msg_25376481c001TsUz2C9uJkHJ2P",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 171,
-    "output": 1572,
-    "reasoning": 499,
+    "input": 152,
+    "output": 804,
+    "reasoning": 134,
     "cache": {
-      "read": 137216,
+      "read": 93952,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273720775,
-    "firstToken": 1796273724324,
-    "streamed": 1796273766394,
-    "completed": 1796273766464
+    "created": 1796696590366,
+    "firstToken": 1796696593295,
+    "streamed": 1796696612074,
+    "completed": 1796696612143
   }
 }
 {
-  "id": "msg_23a428054001fxQb2mT3w844q5",
+  "id": "msg_253769d3a001f5wW0MGcZvKFxA",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 232,
+    "output": 185,
+    "reasoning": 138,
+    "cache": {
+      "read": 94848,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696612156,
+    "firstToken": 1796696616214,
+    "streamed": 1796696631615,
+    "completed": 1796696649023
+  }
+}
+{
+  "id": "msg_253772d50001nWkdY5sGtrsSe6",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 1362,
+    "output": 123,
+    "reasoning": 408,
+    "cache": {
+      "read": 95232,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696649042,
+    "firstToken": 1796696653783,
+    "streamed": 1796696674457,
+    "completed": 1796696674515
+  }
+}
+{
+  "id": "msg_2537790e3001Trm3nTWoRwhL1M",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 119,
+    "output": 153,
+    "reasoning": 30,
+    "cache": {
+      "read": 97024,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696674533,
+    "firstToken": 1796696677431,
+    "streamed": 1796696682119,
+    "completed": 1796696682128
+  }
+}
+{
+  "id": "msg_25377ae98001GvfcIoBlblC1ZH",
+  "parentID": null,
+  "modelID": null,
+  "tokens": {
+    "input": 6566,
+    "output": 1139,
+    "reasoning": 155,
+    "cache": {
+      "read": 97152,
+      "write": 0
+    }
+  },
+  "cost": 0,
+  "time": {
+    "created": 1796696682138,
+    "firstToken": 1796696684844,
+    "streamed": 1796696710650,
+    "completed": 1796696710711
+  }
+}
+{
+  "id": "msg_253781e42001TURH49l0113yGf",
   "parentID": null,
   "modelID": null,
   "tokens": {
     "input": 231,
-    "output": 78,
-    "reasoning": 279,
+    "output": 981,
+    "reasoning": 149,
     "cache": {
-      "read": 139264,
+      "read": 104832,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273766486,
-    "firstToken": 1796273769563,
-    "streamed": 1796273781010,
-    "completed": 1796273781080
+    "created": 1796696710725,
+    "firstToken": 1796696714554,
+    "streamed": 1796696738314,
+    "completed": 1796696738379
   }
 }
 {
-  "id": "msg_23a42b96d0014GpemsttvnFUpj",
+  "id": "msg_253788a52001Q0JHxiNAjOl19O",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 598,
-    "output": 452,
-    "reasoning": 0,
+    "input": 247,
+    "output": 156,
+    "reasoning": 35,
     "cache": {
-      "read": 139648,
+      "read": 105984,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273781105,
-    "firstToken": 1796273784419,
-    "streamed": 1796273793219,
-    "completed": 1796273793449
+    "created": 1796696738388,
+    "firstToken": 1796696743190,
+    "streamed": 1796696750630,
+    "completed": 1796696768570
   }
 }
 {
-  "id": "msg_23a42e9bc001vZpiLVoggFoIES",
+  "id": "msg_253790043001IdovKbxDooK86a",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 209,
-    "output": 41,
-    "reasoning": 15,
+    "input": 1767,
+    "output": 814,
+    "reasoning": 39,
     "cache": {
-      "read": 140544,
+      "read": 106240,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796273793472,
-    "firstToken": 1796273796038,
-    "streamed": 1796273803580,
-    "completed": 1796273803644
+    "created": 1796696768581,
+    "firstToken": 1796696773283,
+    "streamed": 1796696791350,
+    "completed": 1796696791412
   }
 }
 {
-  "id": "msg_23a431197001eon5opZufzGTdY",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2758,
-    "output": 169,
-    "reasoning": 129,
-    "cache": {
-      "read": 140672,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796273803675,
-    "firstToken": 1796273805443,
-    "streamed": 1796273812938,
-    "completed": 1796273812965
-  }
-}
-{
-  "id": "msg_23db2a435001YWoYKC5p6DFvAx",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 141597,
-    "output": 124,
-    "reasoning": 0,
-    "cache": {
-      "read": 2304,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796331447355,
-    "firstToken": 1796331453527,
-    "streamed": 1796331453583,
-    "completed": 1796331453633
-  }
-}
-{
-  "id": "msg_23db2bcca001nhT9n3hc3QpMPQ",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 5435,
-    "output": 225,
-    "reasoning": 53,
-    "cache": {
-      "read": 143872,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796331453645,
-    "firstToken": 1796331460952,
-    "streamed": 1796331467884,
-    "completed": 1796331469217
-  }
-}
-{
-  "id": "msg_23db2f9af001XfdWUSnc9rWPmF",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 159,
-    "output": 1088,
-    "reasoning": 0,
-    "cache": {
-      "read": 159360,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796331494554,
-    "firstToken": 1796331498573,
-    "streamed": 1796331525113,
-    "completed": 1796331525122
-  }
-}
-{
-  "id": "msg_23dcb2ff9001NspM6eJyDZRUOh",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 116,
-    "output": 116,
-    "reasoning": 516,
-    "cache": {
-      "read": 160512,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796333055998,
-    "firstToken": 1796333059187,
-    "streamed": 1796333078885,
-    "completed": 1796333078898
-  }
-}
-{
-  "id": "msg_23dcb8982001JZLbYgnnm2ygY3",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 4144,
-    "output": 2014,
-    "reasoning": 1034,
-    "cache": {
-      "read": 161152,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796333078918,
-    "firstToken": 1796333082140,
-    "streamed": 1796333165701,
-    "completed": 1796333165721
-  }
-}
-{
-  "id": "msg_23ddace9d001L7OYK2pldjZFBQ",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 209,
-    "output": 24,
-    "reasoning": 0,
-    "cache": {
-      "read": 168192,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334079649,
-    "firstToken": 1796334083552,
-    "streamed": 1796334084253,
-    "completed": 1796334084279
-  }
-}
-{
-  "id": "msg_23ddae0ca001yxketRFc6x61dw",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2157,
-    "output": 202,
-    "reasoning": 70,
-    "cache": {
-      "read": 168320,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334084304,
-    "firstToken": 1796334088842,
-    "streamed": 1796334096431,
-    "completed": 1796334096452
-  }
-}
-{
-  "id": "msg_23ddb105d001bMn5HN9PF6LbHa",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 6741,
-    "output": 846,
-    "reasoning": 25,
-    "cache": {
-      "read": 170624,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334096482,
-    "firstToken": 1796334099582,
-    "streamed": 1796334120369,
-    "completed": 1796334120443
-  }
-}
-{
-  "id": "msg_23ddb6e09001U3dGKbKmL8HVt1",
+  "id": "msg_25379597a001066Oh79fvnV29w",
   "parentID": null,
   "modelID": null,
   "tokens": {
     "input": 214,
-    "output": 1908,
-    "reasoning": 160,
-    "cache": {
-      "read": 178048,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334120460,
-    "firstToken": 1796334124668,
-    "streamed": 1796334166768,
-    "completed": 1796334166849
-  }
-}
-{
-  "id": "msg_23ddc2352001OAYv9VAubEcPT6",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 142,
-    "output": 49,
+    "output": 60,
     "reasoning": 0,
     "cache": {
-      "read": 180224,
+      "read": 108672,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796334166869,
-    "firstToken": 1796334171057,
-    "streamed": 1796334172347,
-    "completed": 1796334172742
+    "created": 1796696791420,
+    "firstToken": 1796696795784,
+    "streamed": 1796696796003,
+    "completed": 1796696796020
   }
 }
 {
-  "id": "msg_23ddc3a5f001j6NsGt7UdbQiF6",
+  "id": "msg_253796b7d001oYi7WbZxOY2juM",
   "parentID": null,
   "modelID": null,
   "tokens": {
-    "input": 575,
-    "output": 3336,
-    "reasoning": 43,
-    "cache": {
-      "read": 180224,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334172771,
-    "firstToken": 1796334177957,
-    "streamed": 1796334246233,
-    "completed": 1796334246304
-  }
-}
-{
-  "id": "msg_23ddd59b1001onXGlrurIY1ok1",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 162,
-    "output": 488,
-    "reasoning": 81,
-    "cache": {
-      "read": 184064,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334272496,
-    "firstToken": 1796334276324,
-    "streamed": 1796334287664,
-    "completed": 1796334287731
-  }
-}
-{
-  "id": "msg_23dddfb7b0012PorFHBaC5LCPd",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 124,
-    "output": 138,
-    "reasoning": 34,
-    "cache": {
-      "read": 184704,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334287741,
-    "firstToken": 1796334295816,
-    "streamed": 1796334301273,
-    "completed": 1796334301342
-  }
-}
-{
-  "id": "msg_23dde30b00010yJd3D6CAoA8U6",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 193,
-    "output": 74,
+    "input": 393,
+    "output": 386,
     "reasoning": 0,
     "cache": {
-      "read": 184832,
+      "read": 108800,
       "write": 0
     }
   },
   "cost": 0,
   "time": {
-    "created": 1796334301362,
-    "firstToken": 1796334305320,
-    "streamed": 1796334306643,
-    "completed": 1796334308314
-  }
-}
-{
-  "id": "msg_23dde4be90014V2BXi5FhFS5gD",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 194,
-    "output": 2669,
-    "reasoning": 516,
-    "cache": {
-      "read": 184960,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334308331,
-    "firstToken": 1796334313495,
-    "streamed": 1796334377915,
-    "completed": 1796334377967
-  }
-}
-{
-  "id": "msg_23ddf6061001zMOMfADBxizjjb",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 221,
-    "output": 114,
-    "reasoning": 292,
-    "cache": {
-      "read": 188160,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334379110,
-    "firstToken": 1796334383435,
-    "streamed": 1796334396118,
-    "completed": 1796334401397
-  }
-}
-{
-  "id": "msg_23de1584d0010UVbvmXeD983o4",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 87,
-    "output": 5181,
-    "reasoning": 516,
-    "cache": {
-      "read": 188928,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334508130,
-    "firstToken": 1796334511538,
-    "streamed": 1796334625390,
-    "completed": 1796334625445
-  }
-}
-{
-  "id": "msg_23de322b80014mCEsAhYpMJpGA",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 222,
-    "output": 579,
-    "reasoning": 410,
-    "cache": {
-      "read": 194560,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334625467,
-    "firstToken": 1796334628263,
-    "streamed": 1796334695590,
-    "completed": 1796334695639
-  }
-}
-{
-  "id": "msg_23de434eb001nnD0f0PBMgmqGM",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 221,
-    "output": 57,
-    "reasoning": 34,
-    "cache": {
-      "read": 195584,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334695662,
-    "firstToken": 1796334701082,
-    "streamed": 1796334705472,
-    "completed": 1796334723990
-  }
-}
-{
-  "id": "msg_23de4a3aa001F4TJStyZtIZnjl",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 544,
-    "output": 1399,
-    "reasoning": 516,
-    "cache": {
-      "read": 195712,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334724012,
-    "firstToken": 1796334732103,
-    "streamed": 1796334772094,
-    "completed": 1796334772157
-  }
-}
-{
-  "id": "msg_23de55fcd001nrm5k552QM7Hfb",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 189,
-    "output": 53,
-    "reasoning": 80,
-    "cache": {
-      "read": 198016,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334772176,
-    "firstToken": 1796334779304,
-    "streamed": 1796334789531,
-    "completed": 1796334821221
-  }
-}
-{
-  "id": "msg_23de61f75001By9GZnQyr6V4Jw",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2011,
-    "output": 428,
-    "reasoning": 213,
-    "cache": {
-      "read": 198144,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334821240,
-    "firstToken": 1796334824156,
-    "streamed": 1796334838353,
-    "completed": 1796334838412
-  }
-}
-{
-  "id": "msg_23de66293001yUxUDp49oy11TH",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 136,
-    "output": 45,
-    "reasoning": 0,
-    "cache": {
-      "read": 200704,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334838422,
-    "firstToken": 1796334842891,
-    "streamed": 1796334844201,
-    "completed": 1796334934556
-  }
-}
-{
-  "id": "msg_23de7da2f00144oDV4CHjbGdwP",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 661,
-    "output": 43,
-    "reasoning": 9,
-    "cache": {
-      "read": 200704,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334934578,
-    "firstToken": 1796334941441,
-    "streamed": 1796334944089,
-    "completed": 1796334944111
-  }
-}
-{
-  "id": "msg_23de7ff7e001jo7MRJXoMbk5Oc",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1261,
-    "output": 519,
-    "reasoning": 278,
-    "cache": {
-      "read": 201216,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334944130,
-    "firstToken": 1796334948895,
-    "streamed": 1796334966155,
-    "completed": 1796334966223
-  }
-}
-{
-  "id": "msg_23de855de0014p9WgKpn4ffDxW",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 161,
-    "output": 49,
-    "reasoning": 0,
-    "cache": {
-      "read": 203136,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334966240,
-    "firstToken": 1796334971149,
-    "streamed": 1796334972834,
-    "completed": 1796334975385
-  }
-}
-{
-  "id": "msg_23de879ad001aighyFWW9npxf4",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 305,
-    "output": 25,
-    "reasoning": 13,
-    "cache": {
-      "read": 203264,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334975408,
-    "firstToken": 1796334979085,
-    "streamed": 1796334982866,
-    "completed": 1796334982875
-  }
-}
-{
-  "id": "msg_23de896e4001iAMqeIcpwzDXmb",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1021,
-    "output": 1258,
-    "reasoning": 1034,
-    "cache": {
-      "read": 203520,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796334982887,
-    "firstToken": 1796334988751,
-    "streamed": 1796335070033,
-    "completed": 1796335070099
-  }
-}
-{
-  "id": "msg_23de9eba300180UHCGsJmEKgjs",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 160,
-    "output": 147,
-    "reasoning": 1034,
-    "cache": {
-      "read": 206720,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335070118,
-    "firstToken": 1796335073466,
-    "streamed": 1796335121099,
-    "completed": 1796335125902
-  }
-}
-{
-  "id": "msg_23deac5a3001ZEKzf32EPK42sU",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 206245,
-    "output": 2913,
-    "reasoning": 1034,
-    "cache": {
-      "read": 2304,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335125926,
-    "firstToken": 1796335131767,
-    "streamed": 1796335235069,
-    "completed": 1796335235092
-  }
-}
-{
-  "id": "msg_23dec7031001JcASM5oKzh99Im",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 4196,
-    "output": 90,
-    "reasoning": 20,
-    "cache": {
-      "read": 208384,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335235125,
-    "firstToken": 1796335238672,
-    "streamed": 1796335244512,
-    "completed": 1796335244532
-  }
-}
-{
-  "id": "msg_23dec95040017RLt8lFMdGqTXM",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 606,
-    "output": 2926,
-    "reasoning": 25,
-    "cache": {
-      "read": 212480,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335244552,
-    "firstToken": 1796335249015,
-    "streamed": 1796335308720,
-    "completed": 1796335308793
-  }
-}
-{
-  "id": "msg_23dee4b9e001xSrfiLnWJWb5ub",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 157,
-    "output": 663,
-    "reasoning": 921,
-    "cache": {
-      "read": 215936,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335356870,
-    "firstToken": 1796335365985,
-    "streamed": 1796335407581,
-    "completed": 1796335407646
-  }
-}
-{
-  "id": "msg_23def12320016UXHsGGy4WVFr3",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 266,
-    "output": 1427,
-    "reasoning": 1034,
-    "cache": {
-      "read": 217472,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335407668,
-    "firstToken": 1796335413059,
-    "streamed": 1796335483740,
-    "completed": 1796335483802
-  }
-}
-{
-  "id": "msg_23df03baa00121AdFqkurANssb",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 195,
-    "output": 187,
-    "reasoning": 272,
-    "cache": {
-      "read": 220032,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335483821,
-    "firstToken": 1796335487250,
-    "streamed": 1796335502467,
-    "completed": 1796335502520
-  }
-}
-{
-  "id": "msg_23df084c6001iRUrkQKtt6w1MT",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 169,
-    "output": 317,
-    "reasoning": 0,
-    "cache": {
-      "read": 220544,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335502537,
-    "firstToken": 1796335514027,
-    "streamed": 1796335514782,
-    "completed": 1796335519704
-  }
-}
-{
-  "id": "msg_23df0c7f3001X34sSHj1i6FSfs",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1035,
-    "output": 67,
-    "reasoning": 999,
-    "cache": {
-      "read": 220800,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335519735,
-    "firstToken": 1796335523646,
-    "streamed": 1796335566453,
-    "completed": 1796335566470
-  }
-}
-{
-  "id": "msg_23df17e9a001m13p07KqSwqGVx",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 258,
-    "output": 316,
-    "reasoning": 0,
-    "cache": {
-      "read": 222720,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796335566495,
-    "firstToken": 1796335569624,
-    "streamed": 1796335577419,
-    "completed": 1796335577445
-  }
-}
-{
-  "id": "msg_24cbba23b001g18LutZCo8i0AW",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 205,
-    "output": 157,
-    "reasoning": 0,
-    "cache": {
-      "read": 223232,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583694911,
-    "firstToken": 1796583700756,
-    "streamed": 1796583700790,
-    "completed": 1796583700834
-  }
-}
-{
-  "id": "msg_24cbbb972001v7HmOsB40FDvgl",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 7516,
-    "output": 219,
-    "reasoning": 516,
-    "cache": {
-      "read": 223488,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583700853,
-    "firstToken": 1796583706697,
-    "streamed": 1796583725417,
-    "completed": 1796583725450
-  }
-}
-{
-  "id": "msg_24cbc19a1001aImxumwTWHaR3v",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 4654,
-    "output": 36,
-    "reasoning": 0,
-    "cache": {
-      "read": 231552,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583725477,
-    "firstToken": 1796583728702,
-    "streamed": 1796583729133,
-    "completed": 1796583729144
-  }
-}
-{
-  "id": "msg_24cbc2804001nTDxq3AMXe6FkI",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1042,
-    "output": 1270,
-    "reasoning": 2070,
-    "cache": {
-      "read": 236032,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583729159,
-    "firstToken": 1796583732071,
-    "streamed": 1796583814940,
-    "completed": 1796583815003
-  }
-}
-{
-  "id": "msg_24cbd776f00122yaKx9LsjLowA",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 186,
-    "output": 54,
-    "reasoning": 0,
-    "cache": {
-      "read": 240256,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583815026,
-    "firstToken": 1796583818817,
-    "streamed": 1796583819769,
-    "completed": 1796583822761
-  }
-}
-{
-  "id": "msg_24cbd95be001y2x8usiw3rWetw",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 554,
-    "output": 1025,
-    "reasoning": 516,
-    "cache": {
-      "read": 240384,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583822785,
-    "firstToken": 1796583829555,
-    "streamed": 1796583861303,
-    "completed": 1796583861362
-  }
-}
-{
-  "id": "msg_24cbe2c7d001OAeojH76mO270v",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 230,
-    "output": 983,
-    "reasoning": 724,
-    "cache": {
-      "read": 242304,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583861376,
-    "firstToken": 1796583864153,
-    "streamed": 1796583900496,
-    "completed": 1796583900557
-  }
-}
-{
-  "id": "msg_24cbec59f001lRgakfkuoRmt7w",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 178,
-    "output": 132,
-    "reasoning": 309,
-    "cache": {
-      "read": 244096,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583900578,
-    "firstToken": 1796583903607,
-    "streamed": 1796583916808,
-    "completed": 1796583920187
-  }
-}
-{
-  "id": "msg_24cbf1250001cOjwopc43pBPHk",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 330,
-    "output": 1585,
-    "reasoning": 516,
-    "cache": {
-      "read": 244608,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583920211,
-    "firstToken": 1796583923322,
-    "streamed": 1796583972373,
-    "completed": 1796583972431
-  }
-}
-{
-  "id": "msg_24cbfde5a001f9zB7fhtR3vKpW",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 568,
-    "output": 237,
-    "reasoning": 516,
-    "cache": {
-      "read": 246912,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583972445,
-    "firstToken": 1796583975781,
-    "streamed": 1796583997107,
-    "completed": 1796583997143
-  }
-}
-{
-  "id": "msg_24cc03eea001OS1yGS4uPg3li2",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 197,
-    "output": 130,
-    "reasoning": 0,
-    "cache": {
-      "read": 248064,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796583997164,
-    "firstToken": 1796584005276,
-    "streamed": 1796584005287,
-    "completed": 1796584012374
-  }
-}
-{
-  "id": "msg_24cc07a69001tU0HE4mhTO1vCb",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 810,
-    "output": 665,
-    "reasoning": 516,
-    "cache": {
-      "read": 248192,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796584012396,
-    "firstToken": 1796584015615,
-    "streamed": 1796584046846,
-    "completed": 1796584046896
-  }
-}
-{
-  "id": "msg_24cc10138001eb1BpKAh5rMv4t",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 221,
-    "output": 167,
-    "reasoning": 516,
-    "cache": {
-      "read": 249984,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796584046907,
-    "firstToken": 1796584050647,
-    "streamed": 1796584072591,
-    "completed": 1796584072604
-  }
-}
-{
-  "id": "msg_24cc165a7001apuy91alFgITNB",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 315,
-    "output": 523,
-    "reasoning": 516,
-    "cache": {
-      "read": 250752,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796584072618,
-    "firstToken": 1796584076262,
-    "streamed": 1796584102845,
-    "completed": 1796584102860
-  }
-}
-{
-  "id": "msg_24cc5ff0b001oy2WSQNQOfbmY1",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 340,
-    "output": 342,
-    "reasoning": 0,
-    "cache": {
-      "read": 251904,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796584374031,
-    "firstToken": 1796584377806,
-    "streamed": 1796584387126,
-    "completed": 1796584387146
-  }
-}
-{
-  "id": "msg_24d78623d001fdyftFxL5MV567",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1232,
-    "output": 124,
-    "reasoning": 0,
-    "cache": {
-      "read": 252416,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796596064832,
-    "firstToken": 1796596072187,
-    "streamed": 1796596072417,
-    "completed": 1796596072430
-  }
-}
-{
-  "id": "msg_24d787ffa0016HYJaVKlBYabWR",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 11858,
-    "output": 228,
-    "reasoning": 90,
-    "cache": {
-      "read": 253568,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796596072445,
-    "firstToken": 1796596075311,
-    "streamed": 1796596081650,
-    "completed": 1796596082108
-  }
-}
-{
-  "id": "msg_24d78a5d3001ygBxA9hVU3e0s8",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 8151,
-    "output": 138,
-    "reasoning": 61,
-    "cache": {
-      "read": 265600,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796596082133,
-    "firstToken": 1796596085134,
-    "streamed": 1796596092933,
-    "completed": 1796596093053
-  }
-}
-{
-  "id": "msg_24d78d086001KJT52BsuEgirfL",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1283,
-    "output": 39,
-    "reasoning": 0,
-    "cache": {
-      "read": 273792,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796596093064,
-    "firstToken": 1796596096151,
-    "streamed": 1796596096733,
-    "completed": 1796596096748
-  }
-}
-{
-  "id": "msg_24d78def90017nbBHm7KwipFQM",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1266,
-    "output": 843,
-    "reasoning": 516,
-    "cache": {
-      "read": 274944,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796596096764,
-    "firstToken": 1796596100033,
-    "streamed": 1796596139522,
-    "completed": 1796596139543
-  }
-}
-{
-  "id": "msg_251b092a1001YFKYI3S18wxbNG",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 275331,
-    "output": 267,
-    "reasoning": 0,
-    "cache": {
-      "read": 2304,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796666856102,
-    "firstToken": 1796666861901,
-    "streamed": 1796666867607,
-    "completed": 1796666867635
-  }
-}
-{
-  "id": "msg_251b0bfe5001fwIePwYr5fbpgO",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 14105,
-    "output": 2681,
-    "reasoning": 5178,
-    "cache": {
-      "read": 277760,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796666867690,
-    "firstToken": 1796666870887,
-    "streamed": 1796667046519,
-    "completed": 1796667046606
-  }
-}
-{
-  "id": "msg_251b37e58001aiWrh3Xo1yjrPV",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 243,
-    "output": 54,
-    "reasoning": 0,
-    "cache": {
-      "read": 299520,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667047518,
-    "firstToken": 1796667051502,
-    "streamed": 1796667052404,
-    "completed": 1796667060693
-  }
-}
-{
-  "id": "msg_251b3b1f6001CtMxXHIkIdMuVe",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 729,
-    "output": 6712,
-    "reasoning": 2338,
-    "cache": {
-      "read": 299648,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667060730,
-    "firstToken": 1796667063621,
-    "streamed": 1796667245992,
-    "completed": 1796667246077
-  }
-}
-{
-  "id": "msg_251b68623001k9vQorHG36F5Fc",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 228,
-    "output": 180,
-    "reasoning": 832,
-    "cache": {
-      "read": 309248,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667246122,
-    "firstToken": 1796667248560,
-    "streamed": 1796667278593,
-    "completed": 1796667278670
-  }
-}
-{
-  "id": "msg_251b70571001fAwFRK7oZB0fKV",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 239,
-    "output": 71,
-    "reasoning": 0,
-    "cache": {
-      "read": 310272,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667278710,
-    "firstToken": 1796667281730,
-    "streamed": 1796667283113,
-    "completed": 1796667296828
-  }
-}
-{
-  "id": "msg_251b74c5c0013EkQy1KBzu8P2b",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1080,
-    "output": 87,
-    "reasoning": 161,
-    "cache": {
-      "read": 310400,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667296863,
-    "firstToken": 1796667299254,
-    "streamed": 1796667308117,
-    "completed": 1796667308189
-  }
-}
-{
-  "id": "msg_251b778a7001YsoAF09ipUqglp",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 204,
-    "output": 52,
-    "reasoning": 0,
-    "cache": {
-      "read": 311552,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667308202,
-    "firstToken": 1796667311803,
-    "streamed": 1796667312689,
-    "completed": 1796667320132
-  }
-}
-{
-  "id": "msg_251b7a76100136T0dNj2pL0Sjg",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 681,
-    "output": 50,
-    "reasoning": 339,
-    "cache": {
-      "read": 311680,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667320164,
-    "firstToken": 1796667324094,
-    "streamed": 1796667337239,
-    "completed": 1796667337259
-  }
-}
-{
-  "id": "msg_251b7ea3c001bPsPzIJe5YLCT8",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 2602,
-    "output": 119,
-    "reasoning": 177,
-    "cache": {
-      "read": 312576,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667337280,
-    "firstToken": 1796667339895,
-    "streamed": 1796667348875,
-    "completed": 1796667348939
-  }
-}
-{
-  "id": "msg_251b817df001roG72IRcfgm2XY",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 238,
-    "output": 52,
-    "reasoning": 0,
-    "cache": {
-      "read": 315264,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667348962,
-    "firstToken": 1796667352189,
-    "streamed": 1796667353154,
-    "completed": 1796667355625
-  }
-}
-{
-  "id": "msg_251b8320400171uJCu6e4M39wa",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 252,
-    "output": 569,
-    "reasoning": 1839,
-    "cache": {
-      "read": 315392,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667355654,
-    "firstToken": 1796667358845,
-    "streamed": 1796667431374,
-    "completed": 1796667431459
-  }
-}
-{
-  "id": "msg_251b95a46001wToRaPbqe2LOiB",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 263,
-    "output": 157,
-    "reasoning": 91,
-    "cache": {
-      "read": 317824,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667431500,
-    "firstToken": 1796667436982,
-    "streamed": 1796667442299,
-    "completed": 1796667453953
-  }
-}
-{
-  "id": "msg_251b9b21f0018GTuwBw3ImagGH",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 1180,
-    "output": 134,
-    "reasoning": 24,
-    "cache": {
-      "read": 318208,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667453986,
-    "firstToken": 1796667456568,
-    "streamed": 1796667461221,
-    "completed": 1796667461234
-  }
-}
-{
-  "id": "msg_251b9ce80001LTF3K146F7QSZ6",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 8077,
-    "output": 206,
-    "reasoning": 818,
-    "cache": {
-      "read": 319360,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667461251,
-    "firstToken": 1796667464998,
-    "streamed": 1796667492108,
-    "completed": 1796667492194
-  }
-}
-{
-  "id": "msg_251ba477e001suxNdtICVlDXZQ",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 219,
-    "output": 492,
-    "reasoning": 1034,
-    "cache": {
-      "read": 328320,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667492224,
-    "firstToken": 1796667495043,
-    "streamed": 1796667533228,
-    "completed": 1796667533307
-  }
-}
-{
-  "id": "msg_251bae81e001Hxwdln3dtJMoOE",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 115,
-    "output": 1689,
-    "reasoning": 1860,
-    "cache": {
-      "read": 329984,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667533348,
-    "firstToken": 1796667536564,
-    "streamed": 1796667625751,
-    "completed": 1796667625830
-  }
-}
-{
-  "id": "msg_251bc518a0012BylNbpj3iwvaD",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 132,
-    "output": 1095,
-    "reasoning": 2526,
-    "cache": {
-      "read": 333568,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667625869,
-    "firstToken": 1796667628810,
-    "streamed": 1796667729308,
-    "completed": 1796667729392
-  }
-}
-{
-  "id": "msg_251bde620001FkF9S1rQY158oU",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 70,
-    "output": 271,
-    "reasoning": 1552,
-    "cache": {
-      "read": 337280,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667729445,
-    "firstToken": 1796667732291,
-    "streamed": 1796667786668,
-    "completed": 1796667786741
-  }
-}
-{
-  "id": "msg_251bec6220017V3TJO7uLl48m2",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 140,
-    "output": 223,
-    "reasoning": 0,
-    "cache": {
-      "read": 339072,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667786793,
-    "firstToken": 1796667794597,
-    "streamed": 1796667797021,
-    "completed": 1796667808396
-  }
-}
-{
-  "id": "msg_251bf1aab001Us1WfOke9l7tE0",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 898,
-    "output": 240,
-    "reasoning": 1034,
-    "cache": {
-      "read": 339328,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667808430,
-    "firstToken": 1796667811877,
-    "streamed": 1796667851014,
-    "completed": 1796667851090
-  }
-}
-{
-  "id": "msg_251bfc172001ao8dIa4PvM5DuV",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 154,
-    "output": 126,
-    "reasoning": 95,
-    "cache": {
-      "read": 341376,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667851128,
-    "firstToken": 1796667854349,
-    "streamed": 1796667864827,
-    "completed": 1796667864849
-  }
-}
-{
-  "id": "msg_251bff73d001j4Iggq0vFi2ROr",
-  "parentID": null,
-  "modelID": null,
-  "tokens": {
-    "input": 324,
-    "output": 487,
-    "reasoning": 0,
-    "cache": {
-      "read": 341632,
-      "write": 0
-    }
-  },
-  "cost": 0,
-  "time": {
-    "created": 1796667864901,
-    "firstToken": 1796667868092,
-    "streamed": 1796667878165,
-    "completed": 1796667878193
+    "created": 1796696796031,
+    "firstToken": 1796696798673,
+    "streamed": 1796696807686,
+    "completed": 1796696807704
   }
 }

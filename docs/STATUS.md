@@ -1,6 +1,40 @@
 # Current status
 
-## Checkpoint actual — movimientos de una cuenta, 2026-12-07
+## Checkpoint actual — MVP-02, 2026-12-07
+
+- **Implementado, pendiente de aceptación manual:** [cuentas virtuales por
+  moneda](specs/patrimonial-wallet.md), aportes, liberación, reasignación, grupos,
+  metas e hitos; gasto desde cualquier banco de igual moneda y cierre de
+  cuentas mensuales a Sobrante. Sin asignar es global por moneda. Este checkout
+  no contiene el cierre completo de MVP-01.
+- **Modalidad B, C3/U2/R3.** Aprendizaje: distinguir la ubicación de los fondos
+  del propósito y de la medición contra una meta. `VirtualWallet` → `Allocate`
+  → `recordOnce` → fila virtual → `projectWallet`. Para un gasto se añade una
+  leg física y se comprueban ambos libros antes del commit. Para diagnosticar
+  un rechazo, comparar el primer cierre físico/virtual insuficiente; el mes
+  de la fecha efectiva puede ser distinto del de registro.
+- **Verificación reproducida:** el test heredado de fondos inicialmente no
+  compilaba. Actualizado al contrato aprobado, `go test -race -count=1 ./...`,
+  `go build ./...`, `go vet ./...`, `go mod verify` pasaron en `server/`;
+  `gofmt -l cmd internal` sin salida. Incluye retry tras reapertura, concurrencia
+  sobre una reserva legacy, moneda, gasto retroactivo, frontera de mes en Lima
+  y conservación del patrimonio.
+- En `web/`, `npm test` (2), `npm run build` y `npm run test:e2e` (14 Chromium)
+  pasaron. El E2E encontró etiquetas ambiguas: se identificaron explícitamente
+  el selector de propósito y la actividad de cada cuenta. Escenarios compilado/
+  Vite × IP/localhost; respuesta de asignación perdida con reload/retry en móvil.
+- **DIA:** AGENTS, README, dominio, MVP, Tracker, nueva spec, arquitectura y
+  ADR-0002 sincronizados. Skills de dominio y UI aplicadas al recorrido;
+  sin dependencias nuevas. Los cierres mensuales son derivados; al consultar
+  se recalculan aunque la aplicación haya estado apagada.
+- **Salida pendiente:** [validación manual](../README.md#validación-de-mvp-02-datos-ficticios).
+  Sin acción de archivo de fondos/grupos hasta acordar su ciclo de vida. Solo
+  datos sintéticos; sin restore verificado. Git: cambios locales en `main`,
+  sin staging. Propuesta: `feat: add currency-wide virtual accounts and monthly surplus`.
+  Incluir solo documentación, migración 0005, ledger/API, UI y pruebas de este
+  incremento. Excluir bases, sesiones, builds y resultados de pruebas.
+
+## Checkpoint anterior — movimientos de una cuenta, 2026-12-07
 
 - **Owner:** completó sin problemas y aceptó el recorrido previo de aperturas
   y formularios. Autorizó ingresos/gastos y la especificación de los demás

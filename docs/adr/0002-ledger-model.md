@@ -3,6 +3,14 @@
 Date: 2026-11-30 · Status: accepted
 
 ## Decision
+
+**Actualización MVP-02:** se conserva la separación de dos libros. La dimensión
+virtual pasó del par (fondo, banco) al propósito por moneda. `virtual_operations`
+registra ambos extremos de una distribución en una fila o enlaza un gasto
+físico único. `allocation_entries` anteriores conservan su procedencia; su saldo
+por propósito entra en la misma proyección. Los cierres mensuales son efectos
+derivados del calendario, sin tarea de fondo ni escrituras al leer.
+Esta decisión sustituye la atribución bancaria del punto 2 original.
 Two append-only ledgers:
 1. **Events + legs** (real money): every executed movement is an `event` row (kind, timestamps, idempotency key, reversal link) with 1..n `legs` (account, signed integer minor-unit amount, currency, role: main/source/destination/fee). Account balance = SUM(legs). Transfers and conversions are single events with multiple legs inserted in one SQLite transaction → atomicity by construction (I4).
 2. **Allocation entries** (virtual money): signed deltas on (fund, account), optionally linked to the event that caused them (expense attribution, income distribution, reversal). Fund balance = SUM(entries); unassigned = account balance − Σ allocations, always derived (I2, I6).

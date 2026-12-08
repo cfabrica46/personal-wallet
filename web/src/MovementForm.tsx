@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, ApiError, type Account } from './api'
+import { api, ApiError, type Account, type Fund } from './api'
 import { ErrorSummary, FieldError, RequestError, SelectField, useFeedback } from './forms'
 import { decimalToMinor } from './money.mjs'
 
@@ -10,21 +10,23 @@ const fields = {
 }
 type Attempt = {
   key: string
-  body: { kind: string; currency: string; amount_minor: string; effective_date: string }
+  body: { kind: string; currency: string; amount_minor: string; effective_date: string; fund_id?: string }
 }
 type Props = {
   account: Account
+  funds: Fund[]
   today: string
   onRecorded: (id: string) => Promise<void>
   onBusy: (busy: boolean) => void
 }
 
-export function MovementForm({ account, today, onRecorded, onBusy }: Props) {
+export function MovementForm({ account, funds, today, onRecorded, onBusy }: Props) {
   const storageKey = `wallet.pending-movement.${account.id}`
   const [attempt, setAttempt] = useState<Attempt | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(storageKey) || 'null') } catch { return null }
   })
   const [kind, setKind] = useState(attempt?.body.kind ?? 'expense')
+  const [fund, setFund] = useState(attempt?.body.fund_id ?? '')
   const [amount, setAmount] = useState(() => {
     if (!attempt) return ''
     const units = BigInt(attempt.body.amount_minor)
@@ -68,7 +70,7 @@ export function MovementForm({ account, today, onRecorded, onBusy }: Props) {
       } catch (error) { errors.amount_minor = (error as Error).message }
       if (!date || date > today) errors.effective_date = 'Selecciona una fecha efectiva hasta hoy.'
       if (Object.keys(errors).length) { feedback.invalid(errors); return }
-      active = { key: crypto.randomUUID(), body: { kind, currency: account.currency, amount_minor: units, effective_date: date } }
+      active = { key: crypto.randomUUID(), body: { kind, currency: account.currency, amount_minor: units, effective_date: date, ...(kind === 'expense' && fund ? {fund_id: fund} : {}) } }
     }
     working(true)
     try {
@@ -98,6 +100,9 @@ export function MovementForm({ account, today, onRecorded, onBusy }: Props) {
         error={feedback.errors.kind} single={single}>
         <option value="expense">Gasto</option><option value="income">Ingreso</option>
       </SelectField>
+      {kind === 'expense' && <label>Cargar gasto a<select name="fund_id" value={fund} onChange={e => setFund(e.target.value)}>
+        <option value="">Sin asignar</option>{funds.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+      </select></label>}
       <div className="form-field">
         <label htmlFor="movement-amount">Importe ({account.currency})</label>
         <input id="movement-amount" name="amount_minor" required inputMode="decimal" autoComplete="off"

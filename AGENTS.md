@@ -21,7 +21,7 @@ The previous whole-MVP autonomous authorization is superseded. Authorization app
 ## Financial invariants
 The authoritative list with full semantics lives in `docs/specs/domain.md` (I1–I9). Summary:
 - Money is integer minor units with explicit currency; never mix currencies without an explicit, dated conversion; rounding policies are documented.
-- Real accounts vs virtual funds/allocations are never double-counted; unassigned balance is derived, never stored.
+- Physical and virtual accounts are two views of the same wealth. Unassigned is derived per currency, never per bank. Monthly virtual balances roll into that currency’s surplus account.
 - Only executed events affect balances; each executed event is recorded exactly once; transfers and conversions are atomic linked legs; fees stay separately identifiable.
 - History is append-only: corrections are auditable adjustments/reversals; rule changes have effective dates and never rewrite executed contributions.
 - Reconciliation shows discrepancies and resolves them explicitly; never infer movements to force a match.

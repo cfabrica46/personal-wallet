@@ -10,6 +10,11 @@ form{margin-top:20px}label{display:flex;flex-direction:column;gap:7px;font-weigh
 @media(max-width:500px){.account{flex-direction:column;align-items:flex-start}.account b{text-align:left}}
 
 /* Form feedback stays in context; native selects retain keyboard semantics. */
+.wallet{margin-bottom:26px;overflow-wrap:anywhere}
+.wallet details{border-top:1px solid #dce6e2}
+.wallet summary{cursor:pointer;padding:12px 0;font-weight:600}
+.wallet form,.wallet fieldset>label{max-width:34rem}
+.wallet-totals{font-variant-numeric:tabular-nums}
 .form-field{margin-bottom:18px;scroll-margin-block:24px}
 .form-field>label{display:block;margin:0 0 7px}
 .form-field input,.form-field select{font-size:16px;border-color:#81958b}

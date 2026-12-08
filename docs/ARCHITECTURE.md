@@ -1,4 +1,11 @@
-# Arquitectura implementada — aperturas, ingresos y gastos
+# Arquitectura implementada — cuentas físicas y virtuales
+
+MVP-02: `VirtualWallet` → `/api/funds`, `/api/allocations` → `CreateFund` /
+`Allocate` → `recordOnce` → SQLite. `GET /api/wallet/{currency}` lee una
+instantánea consistente. `projectWallet` recorre las dos historias por fecha,
+con enteros exactos, y aplica el cierre mensual antes de hechos del mes nuevo.
+`RecordMovement` comprueba el cierre físico y la cobertura virtual antes del
+commit. La lectura es proporcional a la historia; no hay proyecciones cacheadas.
 
 Estado 2026-12-03: existe un flujo real UI/API/dominio/persistencia. No describe
 como implementado todo el [MVP](specs/mvp.md). Decisiones: [ADR-0001](adr/0001-stack-and-architecture.md)
@@ -75,8 +82,8 @@ antes del commit revierte evento, leg y resultado de replay.
 `checkDailyCloses` recorre las legs de una cuenta por fecha efectiva, acumula
 exactamente (`big.Int` temporal) y valida al terminar cada día. Evita inventar
 un orden financiero intradía e identifica el primer cierre negativo o fuera de
-int64. En gasto comprueba también el saldo no asignado. El coste crece con el
-historial de esa cuenta; no se guardan saldos ni proyecciones auxiliares.
+int64. Después `projectWallet` comprueba la fuente de fondos por moneda.
+El coste crece con la historia de la moneda; no se guardan saldos.
 
 El intento incierto queda en la pestaña por cuenta; seleccionar esa cuenta
 después de reload lo recupera. Confirmación y actualización del detalle son

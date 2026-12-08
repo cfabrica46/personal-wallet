@@ -2,10 +2,12 @@
 
 Registro financiero personal, web-first, single-user y local. No ejecuta pagos
 ni conecta bancos. **Recorridos ejecutables:** timezone → cuenta con apertura →
-ingresos/gastos → saldo e historial por cuenta → retry y reinicio.
+ingresos/gastos → saldo e historial por cuenta → retry y reinicio. La
+[billetera patrimonial](docs/specs/patrimonial-wallet.md) organiza ese mismo
+dinero en cuentas virtuales por moneda.
 
 **Solo evaluación con datos sintéticos.** No hay todavía transferencias,
-conversiones, correcciones, archivo, categorías, dashboard, funds ni backup/restore.
+conversiones, correcciones, archivo, categorías, dashboard completo ni backup/restore.
 El recorrido no equivale a MVP-01 completo. [Checkpoint](docs/STATUS.md).
 
 ## Arranque local
@@ -87,6 +89,43 @@ Los screenshots/traces quedan ignorados en `web/test-results/`.
 Audits sin hallazgos no prueban seguridad completa.
 
 ## Validación manual: ingresos y gastos — pendiente
+
+### Validación de MVP-02 (datos ficticios)
+
+Desde la raíz, en dos terminales:
+
+```sh
+cd web && npm ci && npm run build
+```
+```sh
+cd server && go run ./cmd/wallet -db synthetic-wallet-02.db
+```
+
+Abrir `http://127.0.0.1:8787`. Para Vite usar los comandos y aliases de
+«Arranque local». Usar una base sintética nueva para los importes siguientes:
+
+1. Confirmar `Etc/UTC`. Abrir Caja demo en PEN con `100` y Banco demo en PEN
+   con `200`, ambas el `2026-01-01`. En la billetera PEN: patrimonio y sin
+   asignar S/ 300 cada uno.
+2. Abrir la cuenta virtual Comida demo, tipo **Gastos del mes**. En **Distribuir
+   dinero**, desde Sin asignar hacia Comida demo, `200` el `2026-01-02`.
+3. Seleccionar Banco demo, registrar gasto `150` el `2026-01-03` con cargo a
+   Comida demo. Banco queda en S/ 50; Caja conserva S/ 100. Visto después de
+   enero: patrimonio S/ 150, sin asignar S/ 100, Comida cero y Sobrante S/ 50.
+   Abrir el detalle de Comida para ver aporte, gasto y cierre del `2026-02-01`.
+4. Crear Viajes demo de ahorro continuo en PEN. Distribuir `50` desde Sobrante
+   a Viajes el `2026-02-01`: Sobrante cero, Viajes S/ 50, patrimonio intacto.
+   Reintentar otro `0.01` desde Sobrante: rechazo sin cambios.
+5. Crear Salud demo en USD con meta `100000` e hitos `20000`; sin aportes,
+   faltan US$ 100.000 y el próximo hito es US$ 20.000. PEN permanece igual.
+   El grupo es opcional y puede modificarse desde el detalle sin mover dinero.
+
+El detalle físico contiene el gasto real; el detalle virtual presenta su uso
+y el cierre por calendario. Para investigar un rechazo retroactivo, revisar
+ambos saldos y el primer cierre mencionado. Solo Chromium automatizado;
+aceptación manual y restauración de backups pendientes.
+
+### Recorrido previo del Tracker
 
 La apertura y sus correcciones de formulario ya fueron aceptadas por el owner.
 Nuevo en este tramo: registrar movimientos sin categoría desde la cuenta
@@ -196,7 +235,8 @@ No crear otro intento ni borrar la base para resolverlo.
 | `server/internal/ledger/accounts.go` · `CreateAccount`, `ConfigureTimezone`, `Account`, `Events` | Dominio del recorrido y operación transaccional; DTOs monetarios string |
 | `server/internal/ledger/movements.go`, `replay.go` · `RecordMovement`, `checkDailyCloses`, `recordOnce` | Movimientos con validación de cierres; deduplicación transaccional compartida con apertura |
 | `server/internal/ledger/ledger.go` · `InTx`, consultas de saldo | Transacción inmediata y primitivas del ledger |
-| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0003 y constraints |
+| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0005 y constraints |
+| `server/internal/ledger/wallet.go`, `web/src/VirtualWallet.tsx` | Propósitos por moneda; aportes, grupos, metas, cierre mensual y trazabilidad |
 | `server/internal/money/` | Exactitud, formatos y límites; Neg/PercentFloor/Rate tienen políticas pendientes fuera de este recorrido |
 | `web/src/main.tsx` | Composición de pantalla y consultas de cuentas/historial |
 | `web/src/forms.tsx`, `api.ts` | Formularios, errores por campo/foco, pending key/retry y distinción POST confirmado vs GET fallido |

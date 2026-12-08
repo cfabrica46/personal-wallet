@@ -41,7 +41,7 @@ No completar primero todo el backend.
 | Requisito | Entrega / resultado | Dependencias y límites |
 |---|---|---|
 | MVP-01 | **Financial Tracker:** cuentas, aperturas, income/expense, transfers/conversions, correcciones e historial; dashboard actual por moneda | [Spec](financial-tracker.md). Money seguro, historia, currency enforcement, idempotency y atomicidad desde el inicio |
-| MVP-02 | **Patrimonial Wallet:** funds multi-account mono-moneda, grupos configurables, allocations, contribuciones e historial; goals básicos | Nunca sumar funds como activos adicionales. Semántica de archivo/grupos y progreso se especifica antes de implementar |
+| MVP-02 | [Billetera patrimonial](patrimonial-wallet.md): cuentas virtuales globales por moneda, grupos, aportes, reasignaciones, historial, metas e hitos; cuentas mensuales con cierre a Sobrante | Patrimonio solo físico. Sobrante conserva el destino hasta que se gasta o redistribuye explícitamente |
 | MVP-03 | **Budget and Liquidity Manager:** categorías, budgets mensuales, periodos semanales/weekend configurables, commitments, buffer, disponible/shortfall | Expected income básico para el horizonte. Resolver solapamientos y cobertura parcial/no reutilizable de reservas |
 | MVP-04 | **Income Distribution:** esperado/recibido, reglas versionadas, preview, insuficiencia y confirmación manual | Resolver bases porcentuales, prioridad, ingresos extraordinarios/parciales y previews obsoletos; no reescribir aportes |
 | MVP-05 | **Reconciliation, recovery y cierre:** observaciones, diferencias, resolución auditable, export abierto y recuperación comprobada | Resolver checkpoints, fechas, datos obsoletos y observaciones negativas; validar flujos integrados |

@@ -11,6 +11,7 @@ import (
 
 	driver "modernc.org/sqlite"
 	"personal-wallet/server/internal/ledger"
+	"personal-wallet/server/internal/money"
 )
 
 func send(w http.ResponseWriter, status int, v any) {
@@ -54,6 +55,50 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 // New allows only explicit local hosts/origins. No wildcard CORS or cookies.
 func New(s *ledger.Service, origins []string, staticDir string) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/wallet/{currency}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.Wallet(money.Currency(r.PathValue("currency")))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
+	mux.HandleFunc("POST /api/funds", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.FundInput
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.CreateFund(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, map[string]string{"fund_id": id})
+	})
+	mux.HandleFunc("POST /api/allocations", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.AllocationInput
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.Allocate(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, map[string]string{"operation_id": id})
+	})
+	mux.HandleFunc("POST /api/fund-group", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.FundGroupInput
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.SetFundGroup(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, map[string]string{"fund_id": id})
+	})
 	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		v, err := s.Settings()
 		if err != nil {

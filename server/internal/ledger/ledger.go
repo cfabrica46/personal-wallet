@@ -87,40 +87,6 @@ func AccountBalance(tx *sql.Tx, accountID string) (int64, error) {
 	return v, err
 }
 
-// AccountAllocated sums all fund allocations held in an account.
-func AccountAllocated(tx *sql.Tx, accountID string) (int64, error) {
-	var v int64
-	err := tx.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM allocation_entries WHERE account_id = ?`, accountID).Scan(&v)
-	return v, err
-}
-
-// AccountUnassigned = balance − Σ allocations (derived, I2).
-func AccountUnassigned(tx *sql.Tx, accountID string) (int64, error) {
-	bal, err := AccountBalance(tx, accountID)
-	if err != nil {
-		return 0, err
-	}
-	alloc, err := AccountAllocated(tx, accountID)
-	if err != nil {
-		return 0, err
-	}
-	return bal - alloc, nil
-}
-
-// FundBalance sums a fund's allocation entries across accounts.
-func FundBalance(tx *sql.Tx, fundID string) (int64, error) {
-	var v int64
-	err := tx.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM allocation_entries WHERE fund_id = ?`, fundID).Scan(&v)
-	return v, err
-}
-
-// FundAllocatedIn sums a fund's allocation on one account.
-func FundAllocatedIn(tx *sql.Tx, fundID, accountID string) (int64, error) {
-	var v int64
-	err := tx.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM allocation_entries WHERE fund_id = ? AND account_id = ?`, fundID, accountID).Scan(&v)
-	return v, err
-}
-
 type accountRow struct {
 	ID        string
 	Name      string

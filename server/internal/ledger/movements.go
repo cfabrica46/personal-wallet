@@ -15,6 +15,7 @@ type MovementInput struct {
 	Currency      money.Currency `json:"currency"`
 	AmountMinor   string         `json:"amount_minor"`
 	EffectiveDate string         `json:"effective_date"`
+	FundID        string         `json:"fund_id,omitempty"`
 }
 
 type RecordedMovement struct {
@@ -65,7 +66,26 @@ func (s *Service) RecordMovement(accountID string, in MovementInput, key string)
 		if err != nil {
 			return err
 		}
-		return checkDailyCloses(tx, account)
+		if err = checkDailyCloses(tx, account); err != nil {
+			return err
+		}
+		if in.FundID != "" {
+			if in.Kind != "expense" {
+				return problem(422, "invalid_source", "", "Solo un gasto puede consumir una cuenta virtual.")
+			}
+			if err = validateFund(tx, in.FundID, in.Currency); err != nil {
+				return err
+			}
+			if err = s.virtualEntry(tx, NewID("op"), AllocationInput{Source: in.FundID, Date: in.EffectiveDate}, -units, result.eventID); err != nil {
+				return err
+			}
+		}
+		today, err := walletToday(tx, now)
+		if err != nil {
+			return err
+		}
+		_, err = projectWallet(tx, in.Currency, today)
+		return err
 	})
 	return RecordedMovement{result.eventID}, err
 }
@@ -95,15 +115,13 @@ func validateMovementDate(tx *sql.Tx, accountID, date string, now time.Time) err
 // Only closes are financial checkpoints. Accumulate exactly even when an
 // arbitrary order within one date would temporarily overflow int64.
 func checkDailyCloses(tx *sql.Tx, account *accountRow) error {
-	rows, err := tx.Query(`SELECT e.effective_date,l.amount,0 FROM legs l JOIN events e ON e.id=l.event_id WHERE l.account_id=?
-		UNION ALL SELECT substr(occurred_at,1,10),0,amount FROM allocation_entries WHERE account_id=?
-		ORDER BY 1`, account.ID, account.ID)
+	rows, err := tx.Query(`SELECT e.effective_date,l.amount FROM legs l JOIN events e ON e.id=l.event_id WHERE l.account_id=? ORDER BY 1`, account.ID)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	var day string
-	var balance, allocated, delta big.Int
+	var balance, delta big.Int
 	check := func() error {
 		if balance.Sign() < 0 {
 			return problem(422, "negative_close", "amount_minor", fmt.Sprintf("El cierre de %s el %s quedaría negativo. Revisa el importe o la fecha.", account.Name, day))
@@ -111,15 +129,12 @@ func checkDailyCloses(tx *sql.Tx, account *accountRow) error {
 		if !balance.IsInt64() {
 			return problem(422, "balance_overflow", "amount_minor", fmt.Sprintf("El cierre de %s el %s excede el saldo admitido.", account.Name, day))
 		}
-		if balance.Cmp(&allocated) < 0 {
-			return problem(422, "insufficient_unassigned", "amount_minor", fmt.Sprintf("El saldo sin asignar de %s no alcanza al cierre del %s. Revisa el importe o la fecha.", account.Name, day))
-		}
 		return nil
 	}
 	for rows.Next() {
 		var date string
-		var units, reserved int64
-		if err := rows.Scan(&date, &units, &reserved); err != nil {
+		var units int64
+		if err := rows.Scan(&date, &units); err != nil {
 			return err
 		}
 		if date != day && day != "" {
@@ -129,7 +144,6 @@ func checkDailyCloses(tx *sql.Tx, account *accountRow) error {
 		}
 		day = date
 		balance.Add(&balance, delta.SetInt64(units))
-		allocated.Add(&allocated, delta.SetInt64(reserved))
 	}
 	if err := rows.Err(); err != nil {
 		return err
