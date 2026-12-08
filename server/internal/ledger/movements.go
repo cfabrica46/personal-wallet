@@ -16,6 +16,7 @@ type MovementInput struct {
 	AmountMinor   string         `json:"amount_minor"`
 	EffectiveDate string         `json:"effective_date"`
 	FundID        string         `json:"fund_id,omitempty"`
+	CategoryID    string         `json:"category_id,omitempty"`
 }
 
 type RecordedMovement struct {
@@ -55,9 +56,17 @@ func (s *Service) RecordMovement(accountID string, in MovementInput, key string)
 		if in.Kind == "expense" {
 			units = -units // strictly positive int64 magnitude
 		}
+		if in.CategoryID != "" {
+			if in.Kind != "expense" {
+				return problem(422, "category_kind_mismatch", "category_id", "En este recorrido solo se categorizan gastos.")
+			}
+			if err := validateExpenseCategory(tx, in.CategoryID); err != nil {
+				return err
+			}
+		}
 		result.accountID, result.eventID = accountID, NewID("evt")
-		_, err = tx.Exec(`INSERT INTO events(id,kind,occurred_at,created_at,idempotency_key,effective_date) VALUES(?,?,?,?,?,?)`,
-			result.eventID, in.Kind, in.EffectiveDate, now.UTC().Format(time.RFC3339Nano), key, in.EffectiveDate)
+		_, err = tx.Exec(`INSERT INTO events(id,kind,occurred_at,created_at,idempotency_key,effective_date,category_id) VALUES(?,?,?,?,?,?,NULLIF(?,''))`,
+			result.eventID, in.Kind, in.EffectiveDate, now.UTC().Format(time.RFC3339Nano), key, in.EffectiveDate, in.CategoryID)
 		if err != nil {
 			return err
 		}

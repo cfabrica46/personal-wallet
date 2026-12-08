@@ -55,6 +55,58 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 // New allows only explicit local hosts/origins. No wildcard CORS or cookies.
 func New(s *ledger.Service, origins []string, staticDir string) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/categories", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.Categories()
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
+	mux.HandleFunc("POST /api/categories", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.CategoryInput
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.CreateCategory(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, map[string]string{"category_id": id})
+	})
+	mux.HandleFunc("POST /api/categories/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.CategoryUpdate
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.UpdateCategory(r.PathValue("id"), in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, map[string]string{"category_id": id})
+	})
+	mux.HandleFunc("POST /api/budgets", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.BudgetInput
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.SetBudget(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, map[string]string{"budget_version_id": id})
+	})
+	mux.HandleFunc("GET /api/budgets", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.MonthlyBudgets(money.Currency(r.URL.Query().Get("currency")), r.URL.Query().Get("month"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
 	mux.HandleFunc("GET /api/wallet/{currency}", func(w http.ResponseWriter, r *http.Request) {
 		v, err := s.Wallet(money.Currency(r.PathValue("currency")))
 		if err != nil {

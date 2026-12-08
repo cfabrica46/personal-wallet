@@ -1,6 +1,99 @@
 # Current status
 
-## Checkpoint actual — MVP-02, 2026-12-07
+## Checkpoint actual — MVP-03.1, 2026-12-08
+
+- **Alcance aprobado e implementado:** categorías de gasto opcionales,
+  renombrado/archivo confirmado, límites explícitos por categoría/moneda/mes,
+  historial de versiones y consumo/restante con exceso sin bloqueo
+  presupuestario. Sin repetición automática ni recategorización de historia.
+  [Contrato aprobado](specs/budget-liquidity.md#031--contrato-aprobado-2026-12-08).
+  No incluye 03.2–03.4, correcciones ni cierre completo del Tracker.
+- **Modalidad B; C3/U2/R3:** UI/API/migración y dinero/historia. Aprendizaje:
+  `MovementForm` → `RecordMovement` → `recordOnce` → evento con categoría;
+  `BudgetPanel` → `MonthlyBudgets` → legs de gastos por fecha efectiva y
+  moneda → `big.Int` → strings exactos. Un presupuesto no reserva fondos.
+- **Archivos principales:** `server/internal/ledger/budgets.go`,
+  `movements.go`, `accounts.go`, `replay.go`, `httpapi/api.go`, migración
+  `0006_monthly_budgets.sql`, `web/src/BudgetPanel.tsx`, `MovementForm.tsx`,
+  `main.tsx` y pruebas Go/E2E. El esquema conserva tablas legacy sin inventar
+  vigencias; el fingerprint anterior sin categoría conserva replay.
+- **Verificación Go ejecutada:** `go test -race -count=1 ./...`,
+  `go build ./...`, `go vet ./...`, `go mod verify`: PASS en `server/`;
+  `gofmt -l cmd internal`: vacío. Pruebas de versión/lifecycle, rechazo de
+  categoría incompatible, monedas, mes efectivo en Lima, totales mayores a
+  int64, rollback inducido, concurrencia, reapertura/retry y migración desde
+  0005 con resultado anterior. Seguridad negativa HTTP conservada y añadida
+  a las rutas nuevas; metadatos no generan eventos.
+- **Verificación web:** `npm test` (2), `npm run build`: PASS. E2E dirigido
+  `npx playwright test tests/e2e/budgets.spec.ts` (2): PASS. Suite completa
+  final `npm run test:e2e`: **16/16 Chromium PASS**. Incluye categorías/límites/
+  gasto con exceso en compilado/Vite × IP/localhost, retry tras respuesta
+  perdida de categoría/límite/gasto con reload, versiones, archivo y GET
+  fallido tras POST confirmado. La prueba heredada mantiene reinicio real.
+- **Errores/fixes:** TDD inicial rojo por métodos ausentes. Fixtures antiguas
+  adaptadas al nuevo esquema sin relajar constraints. E2E detectó etiqueta
+  de edición ambigua y selectores globales de tablas/status; se separó label
+  y se acotaron las aserciones a historial/confirmación, sin quitar mensajes
+  accesibles. Archivo requiere confirmación explícita. Consulta usa moneda
+  de su snapshot, no la selección que puede estar cambiando.
+- **Skills:** domain-discovery para reglas; frontend-design conservando
+  paleta/tipografía/composición existentes; ui-ux-pro-max para feedback/foco,
+  y web-design-guidelines para revisión de controles/archivo/tablas.
+  Screenshots desktop/móvil inspeccionados. Sin rediseño/dependencias nuevas.
+  No afirmar WCAG completa: lector de pantalla, Safari/Firefox pendientes.
+- **DIA:** sincronizados README (funciones, comandos y pasos sintéticos),
+  dominio (políticas aprobadas), spec 03.1, Tracker (categorías parciales),
+  arquitectura y STATUS; hoja de ruta/MVP distinguen entrega parcial.
+  Sin ADR nuevo: stack/dos libros no cambian. Inventario de recuperación y
+  fixture de upgrade añadidos; no equivalen a export/restore.
+- **Owner/manual pendiente:** [checklist reproducible](../README.md#validación-de-mvp-031-datos-ficticios--aceptación-pendiente).
+  Diagnóstico: comparar categoría, moneda y mes efectivo antes del saldo;
+  en fallo incierto conservar key/body y pestaña; tras confirmación reintentar
+  solo GET. Solo datos sintéticos. Límite no se elimina; archivo no se reactiva.
+- **Git:** entrada en `main` con README/STATUS/MVP modificados y cuatro
+  documentos untracked de planificación; preservados. Sin staging/commit/push.
+  Propuesta: `feat: add categorized expenses and explicit monthly budgets`.
+  Archivos propuestos (revisar el diff previo antes de autorizar):
+  `README.md`, `docs/{STATUS,ARCHITECTURE,IMPLEMENTATION_ROADMAP}.md`,
+  `docs/specs/{domain,financial-tracker,mvp,budget-liquidity}.md`,
+  `server/internal/httpapi/{api.go,budgets_test.go}`,
+  `server/internal/ledger/{accounts.go,movements.go,replay.go,budgets.go,budgets_test.go}`,
+  `server/internal/sqlite/{db_test.go,migrations/0006_monthly_budgets.sql}`,
+  `web/src/{api.ts,main.tsx,MovementForm.tsx,BudgetPanel.tsx,style.css}`,
+  `web/tests/e2e/{budgets,origins,opening,form-ux}.spec.ts`.
+  Excluir `docs/specs/{income-distribution,reconciliation-recovery}.md`
+  (bases previas MVP-04/05, revisar por separado), bases, builds, sesiones y
+  test-results. La propuesta no autoriza staging.
+- **Siguiente salida:** aceptación owner de 03.1; después acordar
+  solapamiento/sublímites, calendario y vigencia de
+  03.2. No avanzar automáticamente al resto de MVP-03.
+
+## Checkpoint anterior — bases MVP-03–05, 2026-12-08
+
+- **Alcance autorizado:** preparar documentación base para desarrollar los tres
+  MVP; sin código ni cambios de semántica aprobada. Modalidad B, C3/U3/R3 para
+  implementación futura. Skill domain-discovery; aprendizaje: distinguir
+  presupuesto, reserva, expectativa, ingreso ejecutado y reparto.
+- **Entregado:** [hoja de ruta](IMPLEMENTATION_ROADMAP.md) y specs progresivas
+  de [MVP-03](specs/budget-liquidity.md), [MVP-04](specs/income-distribution.md)
+  y [MVP-05](specs/reconciliation-recovery.md), con criterios BL/ID/RR,
+  dependencias, errores y validaciones futuras. README/MVP enlazan las bases.
+- **Decisiones:** se conservan dominio y ADRs. Liquidez, periodos, parciales,
+  algoritmo de distribución, corte de conciliación y formato de recuperación
+  siguen pendientes; tablas existentes no aprueban sus reglas.
+- **Estado real:** MVP-02 implementado, aceptación manual pendiente; Tracker
+  parcial. Git de entrada limpio en `main`, `39be17f`; los cambios locales
+  descritos por checkpoints previos ya estaban en commits al inspeccionar.
+- **Siguiente salida:** acordar 03.1 (vigencia de presupuestos, ciclo de
+  categorías y contrato preciso de categoría opcional/exceso con aviso).
+  Cerrar criterios y autorización del tramo antes de código.
+- **DIA:** nuevas bases y navegación/estado; sin necesidad de cambiar dominio,
+  arquitectura o ADRs. Criterios y pruebas aquí son previstos, no ejecutados.
+  Revisión documental y `git diff --check`; sin pruebas de aplicación en este
+  incremento documental. Sin staging/commit/push; aceptación de features futuras
+  no inferida de esta entrega.
+
+## Checkpoint anterior — MVP-02, 2026-12-07
 
 - **Implementado, pendiente de aceptación manual:** [cuentas virtuales por
   moneda](specs/patrimonial-wallet.md), aportes, liberación, reasignación, grupos,

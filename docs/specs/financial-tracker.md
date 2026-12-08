@@ -158,7 +158,11 @@ funcional/esperados antes de solicitar validación manual.
 
 Desde el detalle de una cuenta activa: elegir ingreso o gasto, introducir una
 magnitud estrictamente positiva en la moneda indicada y una fecha efectiva.
-No hay categorías. Desde MVP-02 el gasto usa el saldo sin asignar por moneda
+Desde MVP-03.1 hay categoría opcional en gastos nuevos, con catálogo compartido,
+renombrado y archivo; no recategorización de eventos previos ni categorización
+de ingresos en este tramo. Contrato en [presupuestos](budget-liquidity.md).
+Los filtros/dashboard completos de FT-09 siguen pendientes.
+Desde MVP-02 el gasto usa el saldo sin asignar por moneda
 o `fund_id` opcional de una cuenta virtual de esa moneda. Historial: tipo real, importe con signo, moneda, fecha y hora de
 registro separadas. La apertura sigue siendo un evento distinto.
 

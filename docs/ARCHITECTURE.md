@@ -1,5 +1,26 @@
 # Arquitectura implementada — cuentas físicas y virtuales
 
+## MVP-03.1 · Categorías y límites mensuales
+
+`BudgetPanel` → `/api/categories`, `/api/budgets` → `CreateCategory`,
+`UpdateCategory`, `SetBudget` → `recordOnce` / transacción inmediata.
+0006 conserva categorías/eventos y tablas legacy; no infiere meses de los
+presupuestos antiguos sin contrato temporal. `monthly_budget_versions` registra
+versiones append-only; `revision` ordena cambios aunque compartan timestamp.
+Se reconstruye la tabla de resultados idempotentes conservando todos los
+hashes/IDs anteriores y añadiendo resultados de categoría/versión.
+
+`MovementInput.CategoryID` se omite del JSON cuando está vacío para preservar
+fingerprints previos. Se valida categoría activa de gasto antes de insertar
+el evento. Las referencias ejecutadas no se editan; `Events` muestra nombre
+actual mediante join. El tipo es inmutable y el archivo no elimina historia.
+
+`MonthlyBudgets` lee una instantánea de categorías, versiones y legs de gastos
+por moneda/mes efectivo. Agrega con `big.Int`, devuelve strings exactos incluso
+si el consumo entre cuentas supera int64. Límite/restante nulos representan
+«Sin presupuesto». No afecta los dos libros ni aprueba liquidez planificada.
+Correcciones, subperiodos y restore quedan fuera de este incremento.
+
 MVP-02: `VirtualWallet` → `/api/funds`, `/api/allocations` → `CreateFund` /
 `Allocate` → `recordOnce` → SQLite. `GET /api/wallet/{currency}` lee una
 instantánea consistente. `projectWallet` recorre las dos historias por fecha,

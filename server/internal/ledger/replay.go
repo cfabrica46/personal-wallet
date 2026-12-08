@@ -8,11 +8,13 @@ import (
 )
 
 type writeResult struct {
-	accountID   string
-	eventID     string
-	fundID      string
-	entryID     string
-	operationID string
+	accountID       string
+	eventID         string
+	fundID          string
+	entryID         string
+	operationID     string
+	categoryID      string
+	budgetVersionID string
 }
 
 // recordOnce checks the original result before any mutable business condition.
@@ -30,9 +32,9 @@ func (s *Service) recordOnce(key string, payload any, write func(*sql.Tx, *write
 	hash := hex.EncodeToString(digest[:])
 	err = s.InTx(func(tx *sql.Tx) error {
 		var stored string
-		err := tx.QueryRow(`SELECT payload_hash,COALESCE(account_id,''),COALESCE(event_id,''),COALESCE(fund_id,''),COALESCE(entry_id,''),COALESCE(operation_id,'')
+		err := tx.QueryRow(`SELECT payload_hash,COALESCE(account_id,''),COALESCE(event_id,''),COALESCE(fund_id,''),COALESCE(entry_id,''),COALESCE(operation_id,''),COALESCE(category_id,''),COALESCE(budget_version_id,'')
 			FROM idempotent_requests WHERE request_key=?`, key).
-			Scan(&stored, &result.accountID, &result.eventID, &result.fundID, &result.entryID, &result.operationID)
+			Scan(&stored, &result.accountID, &result.eventID, &result.fundID, &result.entryID, &result.operationID, &result.categoryID, &result.budgetVersionID)
 		switch err {
 		case nil:
 			if stored != hash {
@@ -43,9 +45,9 @@ func (s *Service) recordOnce(key string, payload any, write func(*sql.Tx, *write
 			if err := write(tx, &result); err != nil {
 				return err
 			}
-			_, err = tx.Exec(`INSERT INTO idempotent_requests(request_key,payload_hash,account_id,event_id,fund_id,entry_id,operation_id)
-				VALUES(?,?,NULLIF(?,''),NULLIF(?,''),NULLIF(?,''),NULLIF(?,''),NULLIF(?,''))`,
-				key, hash, result.accountID, result.eventID, result.fundID, result.entryID, result.operationID)
+			_, err = tx.Exec(`INSERT INTO idempotent_requests(request_key,payload_hash,account_id,event_id,fund_id,entry_id,operation_id,category_id,budget_version_id)
+				VALUES(?,?,NULLIF(?,''),NULLIF(?,''),NULLIF(?,''),NULLIF(?,''),NULLIF(?,''),NULLIF(?,''),NULLIF(?,''))`,
+				key, hash, result.accountID, result.eventID, result.fundID, result.entryID, result.operationID, result.categoryID, result.budgetVersionID)
 			return err
 		default:
 			return err

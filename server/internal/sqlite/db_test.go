@@ -83,8 +83,8 @@ func TestMigrateRepeatedInitialization(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 5 {
-		t.Fatalf("migration count = %d, want 5", n)
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 6 {
+		t.Fatalf("migration count = %d, want 6", n)
 	}
 	if n := scalarInt(t, db, `SELECT week_start FROM settings WHERE id=1`); n != 4 {
 		t.Fatalf("repeated migration overwrote settings: %d", n)
@@ -95,7 +95,7 @@ func TestOpenReopensPersistentDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "synthetic.db")
 	db := openTestDB(t, path)
 	execSQL(t, db, `UPDATE settings SET week_start=4 WHERE id=1`)
-	execSQL(t, db, `INSERT INTO categories VALUES ('synthetic-category','Synthetic category','expense')`)
+	execSQL(t, db, `INSERT INTO categories(id,name,kind) VALUES ('synthetic-category','Synthetic category','expense')`)
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -106,8 +106,8 @@ func TestOpenReopensPersistentDatabase(t *testing.T) {
 	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM categories WHERE id='synthetic-category'`); n != 1 {
 		t.Fatal("synthetic record did not survive close/reopen")
 	}
-	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 5 {
-		t.Fatalf("migration count after reopening = %d, want 5", n)
+	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 6 {
+		t.Fatalf("migration count after reopening = %d, want 6", n)
 	}
 	var journal string
 	if err := reopened.QueryRow(`PRAGMA journal_mode`).Scan(&journal); err != nil || journal != "wal" {
@@ -155,7 +155,7 @@ func TestExistingConstraints(t *testing.T) {
 	db := openTestDB(t, ":memory:")
 	execSQL(t, db, `INSERT INTO accounts VALUES ('a','Synthetic account','USD','cash','liquid',0,'2026-12-02')`)
 	execSQL(t, db, `INSERT INTO events (id,kind,occurred_at,created_at,idempotency_key,effective_date) VALUES ('e','opening','2026-12-02','2026-12-02','key','2026-12-02')`)
-	execSQL(t, db, `INSERT INTO categories VALUES ('c','Synthetic category','expense')`)
+	execSQL(t, db, `INSERT INTO categories(id,name,kind) VALUES ('c','Synthetic category','expense')`)
 	execSQL(t, db, `INSERT INTO budgets VALUES ('b','c','USD',100,'monthly',1,'2026-12-02')`)
 	cases := []struct {
 		name, statement, constraint string
@@ -354,5 +354,64 @@ func TestUpgradePreservesVersionTwoOpeningReplay(t *testing.T) {
 	result, err := ledger.NewService(db).CreateAccount(in, "old")
 	if err != nil || result.AccountID != "a" || result.OpeningEventID != "e" || scalarInt(t, db, `SELECT COUNT(*) FROM legs`) != 1 {
 		t.Fatalf("replay after upgrade: %+v %v", result, err)
+	}
+}
+
+func TestUpgradeFromFivePreservesMovementCategoryAndMetadata(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	execSQL(t, db, `PRAGMA foreign_keys=ON`)
+	execSQL(t, db, `CREATE TABLE schema_migrations(name TEXT PRIMARY KEY,applied_at TEXT DEFAULT CURRENT_TIMESTAMP)`)
+	for _, name := range []string{"0001_init.sql", "0002_account_opening.sql", "0003_movement_replay.sql", "0004_fund_reservations.sql", "0005_virtual_wallet.sql"} {
+		body, err := migrationFS.ReadFile("migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		execSQL(t, db, string(body))
+		execSQL(t, db, `INSERT INTO schema_migrations(name) VALUES(?)`, name)
+	}
+	execSQL(t, db, `UPDATE settings SET timezone='UTC' WHERE id=1`)
+	execSQL(t, db, `INSERT INTO accounts VALUES('a','Demo','PEN','cash','liquid',0,'2026-01-01')`)
+	execSQL(t, db, `INSERT INTO categories VALUES('c','Legacy category','expense')`)
+	execSQL(t, db, `INSERT INTO budgets VALUES('legacy-budget','c','PEN',300,'monthly',1,'2026-01-01')`)
+	execSQL(t, db, `INSERT INTO events(id,kind,occurred_at,created_at,effective_date) VALUES('open','opening','2026-01-01','2026-01-01','2026-01-01')`)
+	execSQL(t, db, `INSERT INTO legs VALUES('open-leg','open','a',1000,'PEN','main')`)
+	execSQL(t, db, `INSERT INTO events(id,kind,occurred_at,created_at,effective_date,idempotency_key) VALUES('e','expense','2026-01-02','2026-01-02','2026-01-02','old-movement')`)
+	execSQL(t, db, `INSERT INTO legs VALUES('l','e','a',-80,'PEN','main')`)
+	const payload = `{"account_id":"a","kind":"expense","currency":"PEN","amount_minor":"80","effective_date":"2026-01-02"}`
+	execSQL(t, db, `INSERT INTO idempotent_requests(request_key,payload_hash,account_id,event_id) VALUES('old-movement',?,'a','e')`, fmt.Sprintf("%x", sha256.Sum256([]byte(payload))))
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	s := ledger.NewService(db)
+	v, err := s.RecordMovement("a", ledger.MovementInput{Kind: "expense", Currency: "PEN", AmountMinor: "80", EffectiveDate: "2026-01-02"}, "old-movement")
+	if err != nil || v.EventID != "e" {
+		t.Fatalf("%+v %v", v, err)
+	}
+	report, err := s.MonthlyBudgets("PEN", "2026-01")
+	if err != nil || len(report.Rows) != 2 || report.Rows[0].LimitMinor != nil || report.Rows[1].ConsumedMinor != "80" {
+		t.Fatalf("%+v %v", report, err)
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM budgets WHERE id='legacy-budget'`); n != 1 {
+		t.Fatal(n)
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM events`); n != 2 {
+		t.Fatal(n)
+	}
+	var integrity string
+	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&integrity); err != nil || integrity != "ok" {
+		t.Fatalf("%s %v", integrity, err)
+	}
+	rows, err := db.Query(`PRAGMA foreign_key_check`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	if rows.Next() {
+		t.Fatal("broken foreign key after migration")
 	}
 }

@@ -6,8 +6,9 @@ ingresos/gastos → saldo e historial por cuenta → retry y reinicio. La
 [billetera patrimonial](docs/specs/patrimonial-wallet.md) organiza ese mismo
 dinero en cuentas virtuales por moneda.
 
-**Solo evaluación con datos sintéticos.** No hay todavía transferencias,
-conversiones, correcciones, archivo, categorías, dashboard completo ni backup/restore.
+**Solo evaluación con datos sintéticos.** MVP-03.1 añade categorías de gasto y
+presupuestos mensuales explícitos. No hay todavía transferencias,
+conversiones, correcciones, archivo de cuentas, dashboard completo ni backup/restore.
 El recorrido no equivale a MVP-01 completo. [Checkpoint](docs/STATUS.md).
 
 ## Arranque local
@@ -89,6 +90,65 @@ Los screenshots/traces quedan ignorados en `web/test-results/`.
 Audits sin hallazgos no prueban seguridad completa.
 
 ## Validación manual: ingresos y gastos — pendiente
+
+### Validación de MVP-03.1 (datos ficticios) — aceptación pendiente
+
+Nuevo (no una corrección de una función previa): crear/renombrar/archivar
+categorías de gasto, elegir categoría opcional al gastar, guardar límites
+explícitos por mes/moneda y consultar consumo/restante e historial de límites.
+El exceso avisa, no bloquea por presupuesto; sí siguen los controles de saldo.
+Disponibles también para regresión: setup, aperturas, ingresos/gastos sin
+categoría, billetera virtual, metas, asignación, cierres mensuales y retry.
+
+Desde la raíz, construir y arrancar en dos terminales:
+
+```sh
+cd web
+npm ci
+npm run build
+```
+```sh
+cd server
+go run ./cmd/wallet -db synthetic-budget-03.db
+```
+
+Abrir **http://127.0.0.1:8787** o **http://localhost:8787**.
+Modo Vite alternativo: backend con
+`go run ./cmd/wallet -db synthetic-budget-03.db -dev` desde `server/`,
+`npm run dev` desde `web/`; abrir **http://127.0.0.1:5173** o
+**http://localhost:5173**. No ejecutar dos backends sobre esa base a la vez.
+
+En una base sintética nueva:
+
+1. Confirmar `Etc/UTC`; abrir Caja demo PEN con `1000`, fecha `2026-01-01`.
+2. En **Presupuestos mensuales → Gestionar categorías de gasto**, crear
+   Comida demo. Elegir mes `2026-01`, moneda PEN. En **Configurar límite
+   mensual**, seleccionar Comida demo y guardar `300`.
+3. En la cuenta física registrar gasto `80` el `2026-01-02`, desde Sin asignar,
+   categoría Comida demo. Esperado: saldo S/ 920, consumo S/ 80, restante S/ 220.
+4. Registrar otro gasto `240` el `2026-01-03`. Esperado: saldo S/ 680,
+   consumo S/ 320, restante **S/ −20** y aviso textual de exceso.
+5. Cambiar a USD: consumo US$ 0, «Sin presupuesto». Volver a PEN y consultar
+   `2026-02`: consumo S/ 0, «Sin presupuesto», no se repite el límite.
+6. Volver a `2026-01`, guardar límite `350`: consumo S/ 320, restante S/ 30,
+   saldo S/ 680 intacto. **Historial de límites del mes** muestra 300 y 350
+   con timestamps de registro. Probar `0`: error con foco e importe conservado.
+7. Renombrar Comida demo a Alimentos demo: mismo gasto y consumo, nombre actual
+   en el historial. Archivar y confirmar: historial/límites permanecen, no se
+   permite nuevo uso. No hay reactivación en este tramo.
+8. Elegir **Sin categoría** y registrar gasto `10` el `2026-01-04`: saldo S/ 670,
+   fila Sin categoría consumido S/ 10; Alimentos conserva S/ 320. Reiniciar
+   el backend con la misma base: categorías, límites y eventos persisten.
+
+Diagnóstico: contrastar mes de **fecha efectiva**, categoría y moneda, no
+timestamp de registro ni saldo virtual. El presupuesto no reserva dinero.
+Los intentos inciertos se recuperan en la misma pestaña/URL; tras confirmación
+y lectura fallida, actualizar solo la consulta. No borrar storage ni la base.
+
+Pruebas ejecutadas/resultados y límites de navegador: [STATUS](docs/STATUS.md).
+Excluidos: periodos semanales/weekend, compromisos, ingresos esperados, liquidez,
+correcciones, recategorización de historia y export/restore. Solo datos sintéticos;
+aceptación manual pendiente, no reemplaza tu registro financiero.
 
 ### Validación de MVP-02 (datos ficticios)
 
@@ -235,7 +295,8 @@ No crear otro intento ni borrar la base para resolverlo.
 | `server/internal/ledger/accounts.go` · `CreateAccount`, `ConfigureTimezone`, `Account`, `Events` | Dominio del recorrido y operación transaccional; DTOs monetarios string |
 | `server/internal/ledger/movements.go`, `replay.go` · `RecordMovement`, `checkDailyCloses`, `recordOnce` | Movimientos con validación de cierres; deduplicación transaccional compartida con apertura |
 | `server/internal/ledger/ledger.go` · `InTx`, consultas de saldo | Transacción inmediata y primitivas del ledger |
-| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0005 y constraints |
+| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0006 y constraints |
+| `server/internal/ledger/budgets.go`, `web/src/BudgetPanel.tsx` | Categorías y versiones de límites por mes/moneda; consumo derivado exacto, sin reservas |
 | `server/internal/ledger/wallet.go`, `web/src/VirtualWallet.tsx` | Propósitos por moneda; aportes, grupos, metas, cierre mensual y trazabilidad |
 | `server/internal/money/` | Exactitud, formatos y límites; Neg/PercentFloor/Rate tienen políticas pendientes fuera de este recorrido |
 | `web/src/main.tsx` | Composición de pantalla y consultas de cuentas/historial |
@@ -256,6 +317,12 @@ Las respuestas de creación idempotentes son IDs originales, no saldos actuales.
   [Tracker](docs/specs/financial-tracker.md): alcance, reglas y verificación.
 - [Arquitectura implementada](docs/ARCHITECTURE.md), [ADRs](docs/adr/):
   responsabilidades reales y decisiones.
+- [Hoja de ruta MVP-03–05](docs/IMPLEMENTATION_ROADMAP.md):
+  secuencia, dependencias y validación; bases de
+  [presupuestos/liquidez](docs/specs/budget-liquidity.md),
+  [distribución](docs/specs/income-distribution.md) y
+  [conciliación/recuperación](docs/specs/reconciliation-recovery.md).
+  03.1 implementado; el resto es documentación de desarrollo, no funcionalidad disponible.
 - [Playbook](AI_ENGINEERING_PLAYBOOK_V0.1.md), [contexto sanitizado](docs/PRODUCT_CONTEXT.md)
   y [documento maestro](CONTEXTO_MASTERO.md): metodología/intención histórica;
   prevalecen las decisiones aprobadas posteriores.

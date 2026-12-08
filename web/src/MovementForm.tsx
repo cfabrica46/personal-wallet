@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, ApiError, type Account, type Fund } from './api'
+import { api, ApiError, type Account, type Fund, type Category } from './api'
 import { ErrorSummary, FieldError, RequestError, SelectField, useFeedback } from './forms'
 import { decimalToMinor } from './money.mjs'
 
@@ -7,26 +7,29 @@ const fields = {
   kind: { id: 'movement-kind', label: 'Tipo de movimiento' },
   amount_minor: { id: 'movement-amount', label: 'Importe' },
   effective_date: { id: 'movement-date', label: 'Fecha efectiva' },
+  category_id: { id: 'movement-category', label: 'Categoría del gasto (opcional)' },
 }
 type Attempt = {
   key: string
-  body: { kind: string; currency: string; amount_minor: string; effective_date: string; fund_id?: string }
+  body: { kind: string; currency: string; amount_minor: string; effective_date: string; fund_id?: string; category_id?: string }
 }
 type Props = {
   account: Account
   funds: Fund[]
+  categories: Category[]
   today: string
   onRecorded: (id: string) => Promise<void>
   onBusy: (busy: boolean) => void
 }
 
-export function MovementForm({ account, funds, today, onRecorded, onBusy }: Props) {
+export function MovementForm({ account, funds, categories, today, onRecorded, onBusy }: Props) {
   const storageKey = `wallet.pending-movement.${account.id}`
   const [attempt, setAttempt] = useState<Attempt | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(storageKey) || 'null') } catch { return null }
   })
   const [kind, setKind] = useState(attempt?.body.kind ?? 'expense')
   const [fund, setFund] = useState(attempt?.body.fund_id ?? '')
+  const [category, setCategory] = useState(attempt?.body.category_id ?? '')
   const [amount, setAmount] = useState(() => {
     if (!attempt) return ''
     const units = BigInt(attempt.body.amount_minor)
@@ -70,7 +73,7 @@ export function MovementForm({ account, funds, today, onRecorded, onBusy }: Prop
       } catch (error) { errors.amount_minor = (error as Error).message }
       if (!date || date > today) errors.effective_date = 'Selecciona una fecha efectiva hasta hoy.'
       if (Object.keys(errors).length) { feedback.invalid(errors); return }
-      active = { key: crypto.randomUUID(), body: { kind, currency: account.currency, amount_minor: units, effective_date: date, ...(kind === 'expense' && fund ? {fund_id: fund} : {}) } }
+      active = { key: crypto.randomUUID(), body: { kind, currency: account.currency, amount_minor: units, effective_date: date, ...(kind === 'expense' && fund ? {fund_id: fund} : {}), ...(kind === 'expense' && category ? {category_id: category} : {}) } }
     }
     working(true)
     try {
@@ -100,6 +103,12 @@ export function MovementForm({ account, funds, today, onRecorded, onBusy }: Prop
         error={feedback.errors.kind} single={single}>
         <option value="expense">Gasto</option><option value="income">Ingreso</option>
       </SelectField>
+      {kind === 'expense' && <SelectField field="category_id" fields={fields} value={category}
+        onChange={value => { setCategory(value); feedback.clear() }} error={feedback.errors.category_id} single={single}>
+        <option value="">Sin categoría</option>
+        {categories.filter(c => c.kind === 'expense' && (!c.archived || c.id === category)).map(c =>
+          <option key={c.id} value={c.id} disabled={c.archived}>{c.name}{c.archived ? ' (archivada)' : ''}</option>)}
+      </SelectField>}
       {kind === 'expense' && <label>Cargar gasto a<select name="fund_id" value={fund} onChange={e => setFund(e.target.value)}>
         <option value="">Sin asignar</option>{funds.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
       </select></label>}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { api, type Settings, type Account, type FinancialEvent, type Wallet } from './api'
+import { api, type Settings, type Account, type FinancialEvent, type Wallet, type Category } from './api'
 import { VirtualWallet } from './VirtualWallet'
 import { AccountForm, TimezoneForm } from './forms'
 import { MovementForm } from './MovementForm'
+import { BudgetPanel } from './BudgetPanel'
 import { formatMoney } from './money.mjs'
 import './style.css'
 
@@ -13,6 +14,8 @@ function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [accounts, setAccounts] = useState<Account[]>([])
   const [wallets, setWallets] = useState<Wallet[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState<Account | null>(null)
   const [events, setEvents] = useState<FinancialEvent[]>([])
   const [loading, setLoading] = useState(true)
@@ -28,11 +31,17 @@ function App() {
   async function refresh(id?: string) {
     const [s, list] = await Promise.all([api<Settings>('/settings'), api<Account[]>('/accounts')])
     setSettings(s); setAccounts(list)
-    if (s.timezone) setWallets(await Promise.all(['PEN','USD'].map(c => api<Wallet>(`/wallet/${c}`))))
+    if (s.timezone) {
+      const [walletList, categoryList] = await Promise.all([
+        Promise.all(['PEN','USD'].map(c => api<Wallet>(`/wallet/${c}`))), api<Category[]>('/categories'),
+      ])
+      setWallets(walletList); setCategories(categoryList)
+    }
     if (id) {
       const [account, history] = await Promise.all([api<Account>(`/accounts/${id}`), api<FinancialEvent[]>(`/accounts/${id}/events`)])
       setSelected(account); setEvents(history)
     }
+    setRevision(value => value + 1)
   }
   async function initialLoad() {
     setLoading(true); setLoadError('')
@@ -57,6 +66,8 @@ function App() {
       {loading ? <p role="status">Cargando cuentas…</p> : !settings ? <p>No se pudo conectar con la aplicación local.</p> : !settings.timezone ?
         <TimezoneForm onConfigured={s => {setSettings(s); void selectAccount()}} /> :
         <><VirtualWallet wallets={wallets} today={settings.today || ''} refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
+        <BudgetPanel categories={categories} today={settings.today || ''} revision={revision}
+          refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
         <div className="grid">
           <section className="card" aria-busy={reading}>
             <div className="section-title"><h2>Cuentas físicas</h2><span className="count">{accounts.length}</span></div>
@@ -71,10 +82,10 @@ function App() {
               <p className="balance">{formatMoney(selected.balance_minor, selected.currency)}</p><h3>Historial</h3>
               <p className="muted">La apertura establece el saldo; no es un ingreso.</p>
               <div className="table-scroll"><table><thead><tr><th scope="col">Evento</th><th scope="col">Fecha efectiva</th><th scope="col">Importe</th></tr></thead>
-                 <tbody>{events.map(event => <tr key={event.id}><td>{eventNames[event.kind] ?? event.kind}<small>Registrado: {event.created_at}</small></td><td>{event.effective_date}</td><td>{formatMoney(event.amount_minor, event.currency)}</td></tr>)}</tbody>
+                  <tbody>{events.map(event => <tr key={event.id}><td>{eventNames[event.kind] ?? event.kind}{event.kind === 'expense' && <small>{event.category_name || 'Sin categoría'}</small>}<small>Registrado: {event.created_at}</small></td><td>{event.effective_date}</td><td>{formatMoney(event.amount_minor, event.currency)}</td></tr>)}</tbody>
                </table></div>
                <fieldset disabled={reading || openingBusy || walletBusy}>
-                  <MovementForm key={selected.id} account={selected} funds={wallets.find(w => w.currency === selected.currency)?.funds || []} today={settings.today || ''} onRecorded={refresh} onBusy={setMovementBusy} />
+                   <MovementForm key={selected.id} account={selected} funds={wallets.find(w => w.currency === selected.currency)?.funds || []} categories={categories} today={settings.today || ''} onRecorded={refresh} onBusy={setMovementBusy} />
                </fieldset>
             </div>}
           </section>

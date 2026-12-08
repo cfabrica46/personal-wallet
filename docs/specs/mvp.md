@@ -42,13 +42,20 @@ No completar primero todo el backend.
 |---|---|---|
 | MVP-01 | **Financial Tracker:** cuentas, aperturas, income/expense, transfers/conversions, correcciones e historial; dashboard actual por moneda | [Spec](financial-tracker.md). Money seguro, historia, currency enforcement, idempotency y atomicidad desde el inicio |
 | MVP-02 | [Billetera patrimonial](patrimonial-wallet.md): cuentas virtuales globales por moneda, grupos, aportes, reasignaciones, historial, metas e hitos; cuentas mensuales con cierre a Sobrante | Patrimonio solo físico. Sobrante conserva el destino hasta que se gasta o redistribuye explícitamente |
-| MVP-03 | **Budget and Liquidity Manager:** categorías, budgets mensuales, periodos semanales/weekend configurables, commitments, buffer, disponible/shortfall | Expected income básico para el horizonte. Resolver solapamientos y cobertura parcial/no reutilizable de reservas |
-| MVP-04 | **Income Distribution:** esperado/recibido, reglas versionadas, preview, insuficiencia y confirmación manual | Resolver bases porcentuales, prioridad, ingresos extraordinarios/parciales y previews obsoletos; no reescribir aportes |
-| MVP-05 | **Reconciliation, recovery y cierre:** observaciones, diferencias, resolución auditable, export abierto y recuperación comprobada | Resolver checkpoints, fechas, datos obsoletos y observaciones negativas; validar flujos integrados |
+| MVP-03 | [Budget and Liquidity Manager](budget-liquidity.md): categorías, budgets mensuales, periodos semanales/weekend configurables, commitments, buffer, disponible/shortfall | Expected income básico para el horizonte. Resolver solapamientos y cobertura parcial/no reutilizable de reservas |
+| MVP-04 | [Income Distribution](income-distribution.md): esperado/recibido, reglas versionadas, preview, insuficiencia y confirmación manual | Resolver bases porcentuales, prioridad, ingresos extraordinarios/parciales y previews obsoletos; no reescribir aportes |
+| MVP-05 | [Reconciliation, recovery y cierre](reconciliation-recovery.md): observaciones, diferencias, resolución auditable, export abierto y recuperación comprobada | Resolver checkpoints, fechas, datos obsoletos y observaciones negativas; validar flujos integrados |
 
 Recovery es transversal: planificar desde MVP-01 y comprobar export/restauración
 antes de permitir dependencia de datos reales. MVP-05 consolida ese trabajo,
 no habilita posponer toda protección de datos hasta el final.
+
+La [hoja de ruta MVP-03–05](../IMPLEMENTATION_ROADMAP.md) define la secuencia
+y puertas de entrada/salida. Las nuevas specs son bases progresivas con
+decisiones pendientes, no afirmaciones de implementación ni contratos finales.
+Excepción ya concretada: **03.1** tiene contrato aprobado e implementación de
+categorías de gasto y presupuestos mensuales; aceptación manual pendiente.
+No equivale a MVP-03 completo.
 
 ## Aceptación y delegación
 

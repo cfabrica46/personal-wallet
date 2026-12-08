@@ -66,7 +66,18 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 - Pending before this feature: common vs successive percentage base, excess percentages, priority ties, rule limits, extraordinary/partial income, effective-range boundaries, stale preview and reversal of distributed income. The earlier algorithm above does not settle these ambiguities.
 
 ## 6. Budgets and liquidity — feature details provisional
-- A budget limits spending for one category in one currency over a period kind: `monthly` (calendar month), `weekly` (week starting on the configurable week-start day), or `weekend` (Saturday–Sunday of the current week). One active budget per (category, currency) to avoid overlap/double counting.
+- **03.1 approved, 2026-12-08:** monthly budgets are explicit per category,
+  currency and calendar month, without automatic recurrence. Limit changes append
+  inspectable versions; the latest version applies to the selected month only.
+  No limit means unbudgeted consumption, not zero. Excess is a warning with
+  negative remaining, never a budget-based execution block; solvency still applies.
+  Categories are optional for new expenses, shared across currencies; renaming
+  changes display metadata, never executed references. Archiving preserves
+  history/reports and blocks new uses; no deletion or reactivation in 03.1.
+  See [feature contract](budget-liquidity.md#031--contrato-aprobado-2026-12-08).
+- Weekly/weekend periods remain provisional. The earlier one-active-budget-per-
+  category/currency interpretation does not constrain the approved explicit
+  monthly history; coexistence with sublimits must be decided in 03.2.
 - Spending reports must preserve original expenses and apply corrective effects by their effective dates (§4b). The previous blanket exclusion of reversed expenses is superseded; precise budget-period behavior belongs in its feature spec.
 - **Operational liquidity**: the earlier per-bank unassigned formula is superseded. MVP-03 must determine how physical liquidity classes and global purpose restrictions interact.
 - **Available to spend** (per currency) = operational liquidity − pending commitments in that currency due before the next expected income date (or all pending commitments if none is expected) − configured liquidity buffer. Negative result = potential shortfall. Commitments linked to a funded fund are excluded (money already reserved) to avoid double counting.

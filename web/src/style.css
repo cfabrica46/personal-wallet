@@ -15,6 +15,12 @@ form{margin-top:20px}label{display:flex;flex-direction:column;gap:7px;font-weigh
 .wallet summary{cursor:pointer;padding:12px 0;font-weight:600}
 .wallet form,.wallet fieldset>label{max-width:34rem}
 .wallet-totals{font-variant-numeric:tabular-nums}
+.budgets td{font-variant-numeric:tabular-nums}.budgets th small,.budgets td small{display:block}
+.budgets caption{text-align:left;font-weight:600;padding-block:8px}
+.budgets .pair{max-width:34rem}.budgets .pair>*{min-width:0}
+.budgets summary:focus-visible{outline:2px solid #20594a;outline-offset:2px}
+.budgets summary:hover{text-decoration:underline}.budgets h2{text-wrap:balance}
+@media(max-width:500px){.budgets .pair{grid-template-columns:1fr}}
 .form-field{margin-bottom:18px;scroll-margin-block:24px}
 .form-field>label{display:block;margin:0 0 7px}
 .form-field input,.form-field select{font-size:16px;border-color:#81958b}
