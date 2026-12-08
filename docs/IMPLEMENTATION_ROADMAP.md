@@ -7,8 +7,8 @@ financieras aún abiertas. La aprobación del plan no aprueba cada alternativa.
 
 ## Punto de partida y secuencia
 
-Actualización 2026-12-08: **03.1–03.3 implementados; 03.2 aceptado por el owner,
-aceptación manual de 03.1/03.3 pendiente**. El owner añadió ciclo presupuestario manual,
+Actualización 2026-12-08: **03.1–03.4 implementados; 03.2/03.3 aceptados por el owner,
+aceptación manual de 03.1/03.4 pendiente**. El owner añadió ciclo presupuestario manual,
 cierre de fondos al iniciar el siguiente y pertenencia inmutable de gastos;
 se mantienen periodos completos y controles coexistentes en su
 [contrato](specs/budget-liquidity.md).
@@ -23,8 +23,8 @@ features implementadas. Stack y dos libros permanecen como en ADR-0001/0002.
 |---|---|---|
 | 1 | [03.1](specs/budget-liquidity.md) | Gasto categorizado y presupuesto mensual; compartir categorías con FT-09. |
 | 2 | 03.2 | Ciclos manuales y controles de ciclo/semana/weekend coexistentes. Implementado y aceptado por el owner. |
-| 3 | 03.3 | Compromisos/esperados versionados; pagos parciales y vínculo único de gastos. Implementado; aceptación owner pendiente, sin cobro. |
-| 4 | 03.4 | Disponible/desglose, tras aprobar cobertura, horizonte y liquidez elegible. |
+| 3 | 03.3 | Compromisos/esperados versionados; pagos parciales y vínculo único de gastos. Implementado y aceptado por el owner, sin cobro. |
+| 4 | 03.4 | Disponible/desglose conservador, cobertura compartida, horizonte inclusivo y buffer. Implementado; aceptación owner pendiente. |
 | 5 | [04.1](specs/income-distribution.md) | Cobro enlazado, sin duplicar ingreso. |
 | 6 | 04.2 | Reglas versionadas y propuesta sin efectos monetarios. |
 | 7 | 04.3 | Confirmación atómica, idempotente y resistente a propuesta obsoleta. |
@@ -50,7 +50,8 @@ Tracker no se incluyen silenciosamente; coordinar sus dependencias concretas.
 
 Las specs son bases progresivas, no evidencia de aceptación. 03.1/03.2 ya tienen
 contratos aprobados; 03.3 concretó estados, parciales y vinculación de planes.
-Tras su aceptación, acordar 03.4: liquidez elegible, cobertura y horizonte.
+03.4 tiene contrato conservador aprobado; tras su validación acordar 04.1,
+sin autorización automática para cobro/reparto.
 
 ## Verificación y salida por incremento
 

@@ -1,9 +1,9 @@
 # MVP-03 · Presupuestos y liquidez
 
-Estado: 03.1–03.3 aprobados e implementados, 2026-12-08.
-03.2 aceptado por el owner; aceptación manual de 03.1/03.3 pendiente.
-03.4 sigue como base de desarrollo. La aprobación del
-plan no resuelve las decisiones pendientes enumeradas aquí. Modalidad B.
+Estado: 03.1–03.4 aprobados e implementados, 2026-12-08.
+03.2/03.3 aceptados por el owner; aceptación manual de 03.1 pendiente.
+03.4 sin aceptación manual todavía. Cada contrato aprobado delimita su tramo;
+no autoriza futuras entregas. Modalidad B.
 Fuentes: [dominio](domain.md), [MVP](mvp.md),
 [Tracker](financial-tracker.md) y [hoja de ruta](../IMPLEMENTATION_ROADMAP.md).
 
@@ -37,18 +37,18 @@ No completar implícitamente todo el backlog de MVP-01.
 |---|---|---|
 | 03.1 | Aprobado: categoría opcional, límite explícito por mes/moneda sin repetición, versiones de límite, renombrado y archivo sin borrar historia, exceso con aviso. | Contrato abajo; implementación y validación en STATUS. Aceptación manual pendiente. |
 | 03.2 | Aprobado: ciclo manual, cierre de fondos al abrir el siguiente, atribución inmutable, controles de ciclo/semana/weekend coexistentes y calendario versionado. | Implementado y aceptado por el owner. Evidencia en STATUS. |
-| 03.3 | Aprobado: pagos parciales, gasto completo para un compromiso, modificaciones auditables y cancelación del remanente. Esperados sin cobro en este tramo. | Implementado; aceptación owner pendiente. Cobro se resolverá en 04.1 sobre el mismo plan. |
-| 03.4 | Interacción de cuentas `liquid/reserved` con propósitos globales, asignación de cobertura entre compromisos competidores, horizonte inclusivo/exclusivo, vencidos y esperados atrasados o parciales. | Fórmula con desglose validada con dinero en cuentas mixtas y reservas insuficientes. |
+| 03.3 | Aprobado: pagos parciales, gasto completo para un compromiso, modificaciones auditables y cancelación del remanente. Esperados sin cobro en este tramo. | Implementado y aceptado por el owner. Cobro se resolverá en 04.1 sobre el mismo plan. |
+| 03.4 | Aprobado: cuentas líquidas menos todos los fondos protegidos, cobertura única por vencimiento/creación, horizonte inclusivo/vencidos y buffer versionado. | Implementado; pruebas en evidencia abajo. Aceptación manual pendiente. Cobros parciales se resolverán en 04.1. |
 
-La fórmula provisional de dominio §6 **no es contrato ejecutable**. Tampoco
-excluir íntegramente un compromiso por tener un fondo con algún saldo.
+El contrato 03.4 sustituye la fórmula provisional anterior de dominio §6.
+No excluir íntegramente un compromiso por tener un fondo con algún saldo.
 No confundir una simulación de capacidad con garantía de solvencia futura.
 
 ## Aceptación propuesta y trazabilidad
 
 U = dominio; I = SQLite/API; E = navegador real; M = owner con datos sintéticos.
-Son criterios de aceptación; la evidencia ejecutada de 03.1–03.3 se detalla
-abajo. Los casos restantes siguen siendo obligaciones futuras.
+Son criterios de aceptación; la evidencia ejecutada de 03.1–03.4 se detalla
+abajo. BL-04 sigue siendo obligación futura del Tracker.
 
 | ID / invariantes | Escenario y resultado exigido | Verificación prevista |
 |---|---|---|
@@ -61,7 +61,55 @@ abajo. Los casos restantes siguen siendo obligaciones futuras.
 | BL-07 · I1/I3 | Mostrar disponible negativo como déficit, nunca truncarlo a cero. Sin próximo ingreso, vencidos y vencimiento en día de cobro siguen la política aprobada. | U/I/E/M: 03.4 |
 | BL-08 · I4/I9 | Cero/importe inválido, moneda incompatible, referencia inválida, conflicto de key o fallo intermedio: error explícito sin ejecución parcial. Concurrencia y restart/retry no duplican gasto. | U/I/E |
 
-## Contrato técnico a cerrar
+## Contratos técnicos por incremento
+
+### 03.4 · Contrato aprobado, 2026-12-08
+
+Owner aprobó la propuesta de liquidez conservadora y autorizó implementación.
+Modalidad B, C3/U2/R3: UI/API/persistencia y capacidad financiera. Aprendizaje:
+separar saldo físico, restricción de propósito y obligación pendiente.
+
+- Snapshot actual en una transacción, fecha de hoy según timezone configurada,
+  timestamp UTC de cálculo; PEN/USD independientes. No proyección de movimientos,
+  apertura de ciclos, reasignaciones ni escrituras al consultar.
+- `L` suma exacta de saldos físicos `liquid`; `N` muestra por separado `reserved`.
+  `R` suma todos los fondos virtuales (gasto, ahorro y Sobrante). No se atribuyen
+  fondos ni Sin asignar a bancos. Se protege R entero aun si parte del dinero
+  físico está en N: política deliberadamente conservadora, puede subestimar.
+- Horizonte: primera fecha de esperado abierto con remanente positivo y
+  fecha >= hoy, misma moneda. Incluye obligaciones vencidas y las que vencen
+  exactamente ese día. Sin esperado futuro/hoy, todos los compromisos abiertos.
+  Esperados atrasados se listan como advertencia y no fijan horizonte. El importe
+  esperado nunca incrementa L. Cerrados/cancelados no participan.
+- `C` suma remanentes de compromisos incluidos. Por fecha de vencimiento y luego
+  orden de creación persistido (rowid, no ID aleatorio), cada compromiso con
+  fondo recibe `min(remanente, saldo de fondo aún no usado)`. `K` suma cobertura.
+  Sin fondo explícito: cobertura cero. No usa categoría para inferir fondos.
+  Se muestran excluidos del horizonte, remanente, cubierto y descubierto.
+  La cobertura es de propósito, no garantía de liquidez física ni autorización
+  para gastar: incluso K positivo puede coexistir con déficit si R > L.
+- **Disponible = L − R − (C − K) − B**; nunca truncar a cero. Buffer B por moneda,
+  int64 no negativo, cero inicial explícito; solo parámetro, no reserva real.
+  Historial append-only, versión observada, idempotencia durable. Una edición
+  concurrente obsoleta rechaza 409 `stale_buffer`; replay confirmado precede.
+- REST: `GET /api/liquidity?currency=PEN|USD` devuelve desglose, cuentas/fondos,
+  compromisos, esperados, horizonte nullable, buffer y versiones. Importes strings;
+  agregados `big.Int`. `POST /api/liquidity/buffer`
+  `{currency,amount_minor,version_id}` → `{id}`, con Idempotency-Key. Versión vacía
+  solo antes de configurar esa moneda. 400 JSON/key; 422 moneda/importe;
+  409 versión/key; 503 ocupado. Migración nueva 0009; tabla legacy
+  `liquidity_buffers` conservada sin reinterpretar datos. Sin dependencias nuevas.
+- Criterios BL-06/07/08: 1000 líquidos, fondos 300, obligaciones 250/cobertura
+  100/buffer 50 → 500; fondo 100 compartido por 80/70 → 80/20, descubierto 50.
+  Mixto: L=200,N=800,R=300,C=150,K=100,B=50 → −200. Sin próxima fecha,
+  mismo día, vencidos, esperados atrasados, PEN/USD, cancelación/parciales,
+  empate estable, ciclos/cierre a Sobrante y totales >int64. Buffer: fallo
+  intermedio, carrera, reapertura/retry, conflicto y upgrade conservando historia.
+  Browser: modos/aliases README, buffer perdido/reload/retry, éxito + GET fallido,
+  errores/foco, móvil/desktop. Owner valida después del E2E.
+
+Fuera: cobro/reparto MVP-04, controles de ejecución basados en disponible,
+prioridades configurables, simulación histórica/futura, correcciones y restore.
 
 ### 03.3 · Contrato aprobado, 2026-12-08
 
@@ -259,6 +307,27 @@ export/restore ni verifica todavía recuperación por backup.
 
 ## Validación y aprendizaje
 
+### Evidencia 03.4 · 2026-12-08
+
+- BL-06/07/08: `ledger/liquidity_test.go` cubre fórmula normal/mixta,
+  cobertura compartida y prioridad estable, horizonte inclusivo, atrasados,
+  ausencia de próximo ingreso, frontera UTC/Lima, PEN/USD, agregados >int64,
+  parciales/cancelación y cierre a Sobrante sin reutilizar fondos.
+  Buffer: validación/append-only, rollback, competencia, reopen/retry y conflicto.
+- `httpapi/liquidity_test.go`: contrato, rechazo Host/Origin/JSON/key/inputs
+  y ausencia de eventos al configurar/consultar. `sqlite/db_test.go`: upgrade
+  desde 0008 conserva planes/replay y buffer legacy sin reinterpretarlo.
+- `web/tests/e2e/liquidity.spec.ts`: **3/3 PASS**, mixto/cobertura/horizonte,
+  respuesta perdida tras commit/reload/retry, intento no recibido que luego
+  rechaza por versión obsoleta con campos conservados, y éxito + GET fallido
+  sin repetir escritura. `liquidity-flow.ts`/`origins.spec.ts` verifican buffer,
+  déficit y USD en compilado/Vite × IP/localhost.
+- Go race/build/vet/mod verify, formato y npm test/build PASS. Suite completa
+  final **24/24 Chromium PASS**. Capturas 375px/desktop inspeccionadas.
+  Sin gran volumen/WCAG completa/otros navegadores ni backup/restore.
+  [Checklist manual 03.4](../../README.md#validación-de-mvp-034-datos-ficticios--aceptación-pendiente)
+  pendiente de observados del owner. BL-04 sigue diferido al Tracker.
+
 ### Evidencia 03.3 · 2026-12-08
 
 - BL-05/08: `ledger/plans_test.go` verifica parciales, cancelación del remanente,
@@ -275,10 +344,11 @@ export/restore ni verifica todavía recuperación por backup.
   `plans-flow.ts` / `origins.spec.ts`: registrar/vincular/cancelar y esperado USD
   en compilado/Vite × IP/localhost. Capturas móvil/desktop inspeccionadas.
 - Go race/build/vet/mod verify, formato y npm test/build PASS. Suite completa
-  final **21/21 Chromium PASS**. Sin garantía WCAG completa, otros navegadores,
-  gran volumen ni backup/restore. [Checklist manual](../../README.md#validación-de-mvp-033-datos-ficticios--aceptación-pendiente)
-  listo; aceptación owner de 03.3 pendiente. BL-06/07 y cobro de esperados no
-  implementados. Diagnóstico y recorrido UI→API→transacción en STATUS.
+  final **21/21 Chromium PASS** en ese incremento. Sin garantía WCAG completa,
+  otros navegadores, gran volumen ni backup/restore.
+  [Checklist manual](../../README.md#validación-de-mvp-033-datos-ficticios--aceptada)
+  aceptado por el owner el 2026-12-08. BL-06/07 se entregan en 03.4;
+  cobro de esperados no implementado. Diagnóstico y recorrido en STATUS.
 
 ### Evidencia 03.2 · 2026-12-08
 

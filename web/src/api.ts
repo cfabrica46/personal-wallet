@@ -28,6 +28,17 @@ export type AccountInput = {
   name: string; currency: string; kind: string; liquidity: string
   opening: { amount_minor: string; effective_date: string }
 }
+export type LiquidityReport = {
+  currency: string; today: string; calculated_at: string; horizon: string | null
+  liquid_minor: string; reserved_physical_minor: string; protected_minor: string
+  commitments_minor: string; covered_minor: string; uncovered_minor: string
+  buffer_minor: string; buffer_version_id: string; available_minor: string
+  accounts: { id: string; name: string; liquidity: string; balance_minor: string }[]
+  funds: Fund[]
+  commitments: { id: string; description: string; date: string; fund_id: string; remaining_minor: string; covered_minor: string; uncovered_minor: string; included: boolean; overdue: boolean }[]
+  expected_incomes: { id: string; description: string; date: string; remaining_minor: string; overdue: boolean }[]
+  buffer_versions: { id: string; amount_minor: string; created_at: string }[]
+}
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string, public field?: string) {

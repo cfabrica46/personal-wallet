@@ -56,6 +56,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 func New(s *ledger.Service, origins []string, staticDir string) http.Handler {
 	mux := http.NewServeMux()
 	registerPlans(mux, s)
+	registerLiquidity(mux, s)
 	mux.HandleFunc("GET /api/planning", func(w http.ResponseWriter, r *http.Request) {
 		v, err := s.Planning()
 		if err != nil {

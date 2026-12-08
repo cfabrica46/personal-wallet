@@ -1,6 +1,100 @@
 # Current status
 
-## Checkpoint actual — MVP-03.3, 2026-12-08
+## Checkpoint actual — MVP-03.4 implementado, 2026-12-08
+
+- Owner confirmó aceptación manual de 03.3 y aprobó el contrato conservador
+  [03.4](specs/budget-liquidity.md#034--contrato-aprobado-2026-12-08).
+- Alcance: liquidez por moneda, reservas globales, cobertura compartida,
+  horizonte inclusivo/vencidos y buffer versionado; no MVP-04 ni restore.
+- **Modalidad B, C3/U2/R3:** UI/API/persistencia y capacidad financiera.
+  Aprendizaje: saldo vs reserva vs obligación. Git de entrada limpio en `9aae21d`.
+  Cambios limitados a 03.4 y aceptación de 03.3; sin staging/commit/push.
+  Aceptación owner de 03.4 pendiente. 03.1/02 no se aceptan por inferencia.
+- **Implementación:** `ledger/liquidity.go` lee una instantánea de proyección,
+  legs, planes y buffer. Acumula con `big.Int`, JSON strings. Excluye físico
+  reserved, protege todos los fondos, horizonte inclusivo por moneda con vencidos.
+  Esperados atrasados no fijan horizonte ni suman dinero. Cobertura consume
+  fondos una vez por vencimiento/creación; no garantiza solvencia física.
+  Disponible = líquido − protegido − descubierto − buffer, incluso negativo.
+- **Persistencia:** 0009 añade `liquidity_buffer_versions` append-only y usa
+  `planning_writes`/`recordOnce`. Versión observada evita lost updates; replay
+  precede validaciones mutables. Legacy `liquidity_buffers` preservado sin
+  reinterpretarlo. Inventario futuro de recovery incluye versiones/resultados;
+  upgrade/reopen no prueban backup/restore.
+- **Go ejecutado:** `go test -race -count=1 ./...` PASS final; `go build ./...`,
+  `go vet ./...`, `go mod verify` PASS; `gofmt -l cmd internal` vacío.
+  `ledger/liquidity_test.go` cubre ejemplos aprobados (500, compartido 80/20),
+  mixtos/déficit, total físico/obligaciones >int64, PEN/USD, fecha límite,
+  timezone Lima al cambio de día UTC, sin horizonte, atrasados, parciales,
+  cancelación y cierre a Sobrante sin retargeting implícito del compromiso.
+  Buffer: validación, triggers append-only, fallo inducido sin resultado durable,
+  carrera entre handles/versiones, reopen/retry original y conflicto de payload.
+  `httpapi/liquidity_test.go`: Host/Origin hostil/JSON/key/importe/moneda
+  rechazados sin eventos, retry y versión obsoleta. `sqlite/db_test.go`:
+  upgrade desde 0008 conserva plan/replay y buffer legacy, sin foreign keys rotas.
+- **Web ejecutado:** `npm test` (2) y `npm run build` PASS.
+  `npx playwright test tests/e2e/liquidity.spec.ts`: **3/3 PASS**;
+  suite completa final `npm run test:e2e`: **24/24 Chromium PASS**.
+  Desglose mixto, competencia, horizonte inclusive/vencidos/esperados atrasados;
+  lost response tras commit/reload/retry, intento no recibido rechazado por
+  buffer obsoleto tras reload con campos conservados; confirmado + GET fallido
+  solo lee. Origins verifica buffer/déficit/USD con compilado/Vite × IP/localhost.
+  La suite heredada conserva reinicio real; buffer Go prueba reopen/retry.
+- **Errores/fixes:** TDD inicial rojo por servicios ausentes. Fixture usó
+  `savings` en vez del propósito existente `saving`, corregido. Conteo esperado
+  de migraciones avanzó de 8 a 9. E2E inicial detectó key sintética con acento
+  y consulta de historial colapsado al remontar tras fallo GET: corregidos
+  fixtures/recorrido, no relajadas expectativas. Revisión del test de importes
+  cambió keys inválidas a keys válidas para exigir `invalid_amount`, no cualquier
+  error. Revisión UI cambió timestamp crudo por Intl/UTC y añadió foco visible
+  y ancho mínimo para tabla con scroll local.
+- **Skills/revisión:** domain-discovery aplicado a contrato; frontend-design
+  mantiene colores #192e38/#f3f6f5/#fff/#20594a/#973d33 y tipografía existente.
+  Composición: explicación/horizonte → resta visible → cobertura → buffer,
+  alineación izquierda e importes tabulares; sin rediseño/fuentes/dependencias.
+  ui-ux-pro-max: búsqueda local error summary/preserve input, feedback/foco
+  compartidos, borrador con aviso de navegación y retry congelado.
+  web-design-guidelines: revisión de `LiquidityPanel.tsx`, integración y CSS;
+  labels, foco, loading/errores/éxito, tabla semántica y controles nativos.
+  Capturas desktop/375px inspeccionadas, sin overflow de página.
+  Límites: Chromium, sin lector de pantalla/WCAG completa/Safari/Firefox;
+  sin gran volumen/virtualización, deep links financieros, proyección de saldo
+  futuro o backup/restore. No servicios externos ni datos reales.
+- **Checkpoint de aprendizaje:** `web/src/LiquidityPanel.tsx` →
+  `GET /api/liquidity` (`httpapi/liquidity.go`) → `Liquidity` → `InTx` →
+  `projectWallet` + `readPlan` → orden/cobertura → fórmula → strings JSON.
+  Guardar buffer recorre `SetLiquidityBuffer` → `recordOnce` → versión/resultado
+  atómicos. Para diagnosticar, contrastar moneda/hoy/horizonte, fondo explícito,
+  remanente y cobertura antes de comparar disponible con patrimonio.
+  Si hay `stale_buffer`, actualizar/revisar; si hay confirmación + GET fallido,
+  nunca reenviar POST. Para cambiar reglas, comenzar con el caso financiero
+  en `liquidity_test.go`, después HTTP/browser; no ajustar solo el texto UI.
+- **DIA:** README actualiza capacidades, aceptación de 03.3, navegación y checklist
+  03.4 con comandos/URLs/pasos numéricos. Dominio §6 sustituye fórmula provisional;
+  spec fija contrato/BL-06/07/08, arquitectura explica snapshot y buffer;
+  roadmap/MVP/STATUS distinguen implementación de aceptación pendiente.
+  Sin ADR nuevo: stack/dos libros/atomicidad aprobados no cambian.
+- **Owner/manual pendiente:** [checklist 03.4](../README.md#validación-de-mvp-034-datos-ficticios--aceptación-pendiente).
+  Normal: 1000 líquido/300 protegido/250 obligaciones/100 cobertura/50 buffer →
+  500; pago desde fondo no descuenta dos veces. Mixto 200 líquido/800 reservado/
+  300 protegido/150 obligaciones/100 cobertura/50 buffer → −200.
+  No garantía de pago; solo datos sintéticos. Reglas aprobadas no equivalen
+  a aceptación manual de su implementación.
+- **Propuesta de commit, no ejecutada:**
+  `feat: add conservative liquidity reports and versioned currency buffers`.
+  Incluir `README.md`, `docs/{STATUS,ARCHITECTURE,IMPLEMENTATION_ROADMAP}.md`,
+  `docs/specs/{domain,budget-liquidity,mvp}.md`,
+  `server/internal/httpapi/{api.go,liquidity.go,liquidity_test.go}`,
+  `server/internal/ledger/{liquidity.go,liquidity_test.go}`,
+  `server/internal/sqlite/{db_test.go,migrations/0009_liquidity.sql}`,
+  `web/src/{api.ts,main.tsx,LiquidityPanel.tsx,style.css}`,
+  `web/tests/e2e/{origins.spec.ts,liquidity-flow.ts,liquidity.spec.ts}`.
+  Excluir bases, builds, sesiones, screenshots/traces y test-results.
+- **Siguiente salida:** owner contrasta el checklist con observados para aceptar
+  03.4 o reportar discrepancias. Solo después acordar 04.1 (cobro de esperados,
+  parciales/fechas/sobrecobro/vínculo a ingreso). No avanzar automáticamente.
+
+## Checkpoint anterior — MVP-03.3, 2026-12-08
 
 - **Scope aprobado e implementado:** crear/consultar/editar/cancelar planes
   PEN/USD, compromisos con pagos parciales, gasto nuevo + vínculo atómico,
@@ -74,7 +168,8 @@
   arquitectura describe transacción compartida; roadmap/MVP y base MVP-04
   alinean el esperado común sin adelantar su cobro. No requiere ADR nuevo:
   stack, atomicidad y dos libros no cambian.
-- **Owner/manual pendiente:** [checklist 03.3](../README.md#validación-de-mvp-033-datos-ficticios--aceptación-pendiente).
+- **Owner/manual del checkpoint:** [checklist 03.3](../README.md#validación-de-mvp-033-datos-ficticios--aceptada),
+  aceptado posteriormente al iniciar 03.4.
   Base nueva sintética: 1000 → pago 40 → 960; editar total a 120; gasto 10
   existente → 950; vincular mantiene 950/ejecutado 50/pendiente 70; cancelar
   conserva ejecutado 50/cancelado 70. Esperado USD 200 no crea ingreso.

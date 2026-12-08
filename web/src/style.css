@@ -58,3 +58,22 @@ button:disabled{cursor:not-allowed}
 .skip-link{position:absolute;top:8px;left:16px;z-index:1;transform:translateY(-200%);background:#fff;color:#20594a;padding:12px;border:2px solid currentColor}
 .skip-link:focus{transform:translateY(0)}
 @media(forced-colors:active){.select-wrap select{appearance:auto;padding-inline-end:12px}.select-chevron{display:none}[aria-invalid="true"]{outline:2px solid CanvasText}.field-error{color:CanvasText}}
+/* Liquidity is an explanation of one subtraction, not another wealth total. */
+.liquidity-breakdown { max-width: 44rem; margin-block: 1.5rem; }
+.liquidity-breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: .65rem; border-bottom: 1px solid #dce4e1; }
+.liquidity-breakdown dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.liquidity-breakdown .liquidity-result { border-top: 2px solid currentColor; font-weight: 700; padding-top: 1rem; }
+.liquidity td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.liquidity table { min-width: 36rem; }
+.liquidity th:first-child { min-width: 12rem; }
+.liquidity caption { text-align: left; padding-block: .75rem; }
+.liquidity h2 { text-wrap: balance; }
+.liquidity > fieldset { max-width: 34rem; }
+.liquidity summary:hover { text-decoration: underline; }
+.liquidity summary:focus-visible,.liquidity .table-scroll:focus-visible { outline: 2px solid #20594a; outline-offset: 2px; }
+.liquidity th small { display: block; font-weight: 400; }
+.liquidity time { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .liquidity-breakdown > div { flex-wrap: wrap; gap: .25rem 1rem; }
+  .liquidity-breakdown dd { margin-left: auto; }
+}

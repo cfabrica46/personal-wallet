@@ -109,9 +109,21 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
   opened today in the reporting timezone; initial activation preserves earlier
   legacy calendar closures and current balances. See the [03.2 contract](budget-liquidity.md).
 - Spending reports must preserve original expenses and apply corrective effects by their effective dates (§4b). The previous blanket exclusion of reversed expenses is superseded; precise budget-period behavior belongs in its feature spec.
-- **Operational liquidity**: the earlier per-bank unassigned formula is superseded. MVP-03 must determine how physical liquidity classes and global purpose restrictions interact.
-- **Available to spend** (per currency) = operational liquidity − pending commitments in that currency due before the next expected income date (or all pending commitments if none is expected) − configured liquidity buffer. Negative result = potential shortfall. Commitments linked to a funded fund are excluded (money already reserved) to avoid double counting.
-- Pending for liquidity/plans: partially funded or competing commitments, liquidity eligibility of reserved money, horizon inclusivity and overdue obligations. In particular, excluding an entire commitment merely because its fund has some money is not an approved general rule. Do not implement this provisional formula as a complete available-to-spend contract.
+- **03.4 approved, 2026-12-08:** per currency, available = liquid physical
+  balances − all virtual balances − (included pending obligations − fund
+  coverage) − buffer. Negative results remain deficits. Reserved physical
+  accounts are excluded; all purposes, including surplus, remain protected.
+  This conservative mixed-account estimate can understate capacity; never
+  attribute global purposes or unassigned to a bank.
+- Horizon is the earliest open expected-income date today or later, inclusive;
+  include overdue commitments. Without one include all pending commitments.
+  Overdue expected incomes warn but do not set the horizon; expected amounts
+  never enter recorded liquidity. Only open plan remainders participate.
+- Fund coverage is consumed once across commitments explicitly referencing it,
+  oldest due first then persisted creation order. Partial coverage never excludes
+  an entire obligation. Purpose coverage does not guarantee physical solvency.
+  Buffer is nonnegative, per currency, initially zero, versioned and not a real
+  allocation. See [03.4 contract](budget-liquidity.md#034--contrato-aprobado-2026-12-08).
 
 ## 7. Reconciliation workflow
 1. Record the observed balance of an account at a timestamp; the system snapshots the recorded balance and shows the difference.

@@ -10,6 +10,8 @@ dinero en cuentas virtuales por moneda.
 presupuestos mensuales explícitos; 03.2 añade ciclos manuales y controles
 semanales/fin de semana. MVP-03.3 añade compromisos/esperados versionados,
 pagos parciales y vínculo a gastos existentes sin duplicarlos.
+MVP-03.4 añade liquidez conservadora, cobertura compartida de obligaciones,
+horizonte inclusivo y buffer por moneda, sin mover dinero al consultar/configurar.
 Iniciar otro ciclo cierra los fondos de gasto a
 Sobrante; un ingreso o cambio de mes no lo hace tras activar ciclos.
 No hay todavía transferencias físicas,
@@ -96,7 +98,97 @@ Audits sin hallazgos no prueban seguridad completa.
 
 ## Validación manual: ingresos y gastos — pendiente
 
-### Validación de MVP-03.3 (datos ficticios) — aceptación pendiente
+### Validación de MVP-03.4 (datos ficticios) — aceptación pendiente
+
+**Nuevo:** panel Liquidez y capacidad de gasto PEN/USD; desglose por cuentas
+líquidas/reservadas, todos los fondos protegidos, cobertura no reutilizable,
+compromisos dentro/fuera del horizonte, vencidos, esperados atrasados y buffer
+no negativo con historial/versiones/retry. **Funciones previas corregidas:**
+ninguna; no cambia la autorización de gastos ni los saldos.
+**También en scope de regresión:** setup, aperturas, ingresos/gastos, billetera,
+categorías/presupuestos, ciclos/cierres y planes/pagos de 03.3 (ya aceptado).
+
+Desde la raíz, construir:
+
+```sh
+cd web
+npm ci
+npm run build
+```
+
+Otra terminal, desde la raíz:
+
+```sh
+cd server
+go run ./cmd/wallet -db synthetic-liquidity-03.db
+```
+
+Abrir **http://127.0.0.1:8787** o **http://localhost:8787**.
+Alternativa Vite: detener ese backend; desde `server/`,
+`go run ./cmd/wallet -db synthetic-liquidity-03.db -dev`; otra terminal desde
+`web/`, `npm run dev`. Abrir **http://127.0.0.1:5173** o
+**http://localhost:5173**. No dos backends sobre la misma base ni datos reales.
+
+En base sintética nueva, usar **hoy de la aplicación**:
+
+1. Confirmar `Etc/UTC`; crear Caja liquidez demo PEN, clase **Líquida**, saldo
+   `1000`, apertura hoy. Liquidez muestra S/ 1.000 disponibles, buffer cero.
+2. Crear Fondo servicio demo PEN, **Ahorro continuo**; distribuir `300` desde
+   Sin asignar, hoy. Liquidez: líquido 1000, protegido 300, disponible 700.
+3. Crear compromiso Servicio cubierto demo `100`, hoy, Fondo servicio demo.
+   Crear Otro servicio demo `150`, hoy, sin fondo. No registrar pagos.
+   Liquidez: compromisos 250, cobertura 100, descubierto 150, disponible 550.
+4. En **Nuevo buffer (PEN)** guardar `50`: disponible **S/ 500**. Saldo físico
+   permanece 1000; fondo 300; historial del buffer contiene una versión.
+5. Guardar buffer vacío o `1.001`: error junto al campo/foco y datos conservados;
+   el buffer vigente sigue 50. Guardar `600`: **déficit S/ −50**, no cero.
+   Guardar de nuevo `50`: disponible 500 e historial con tres versiones.
+6. Crear ingreso esperado PEN `9000`, fecha hoy, sin cuenta prevista.
+   Crear compromiso Futuro demo `20` con fecha mañana. Horizonte hoy inclusive:
+   los dos compromisos de hoy participan; Futuro demo aparece fuera; disponible
+   sigue 500. El esperado no suma dinero. Cambiar su fecha a ayer: advertencia
+   de atrasado y sin próximo horizonte; se incluye Futuro demo, disponible 480.
+7. Volver el esperado a hoy. Pagar `40` del Servicio cubierto demo desde Caja,
+   con Fondo servicio demo, hoy. Físico 960, fondo 260, pendiente 60,
+   cobertura 60, disponible **500**: no se cuenta dos veces la reserva.
+   Cancelar Otro servicio demo: disponible **650**. No registrar otro gasto.
+8. Cambiar **Moneda de liquidez** a USD: cifras cero, sin planes PEN ni buffer
+   PEN. Volver a PEN: 650 y buffer 50. Reiniciar backend con la misma base:
+   buffer/historial y planes conservados; seleccionar Caja confirma saldo 960.
+9. Caso compartido opcional en base nueva: líquido 1000, fondo ahorro 100;
+   compromisos 80 y 70 con ese fondo, misma fecha/creados en ese orden.
+   Cubiertos 80/20, descubierto 50; sin buffer disponible **850**.
+10. Caso mixto opcional en otra base nueva: cuenta líquida 200 y reservada 800,
+    fondo ahorro 300; compromiso 100 con fondo + 50 sin fondo; buffer 50.
+    Líquido 200, reservado físico excluido 800, protegido 300, descubierto 50:
+    **déficit −200**. No inferir qué banco respalda el fondo.
+
+Diagnóstico: contrastar moneda, fecha financiera/horizonte, remanentes y fondo
+explícito; la cobertura se ordena por vencimiento/creación, no por nombre.
+Al iniciar otro ciclo el fondo de gasto pasa a Sobrante: no se cambia
+silenciosamente el fondo previsto del compromiso. Cobertura no es solvencia.
+Ante `stale_buffer`, **Actualizar liquidez**, revisar y guardar. Envío incierto:
+misma pestaña/URL → **Reintentar buffer pendiente**, sin borrar storage/base.
+Guardado confirmado + fallo GET → **Reintentar consulta de liquidez**, solo GET.
+Borrador no enviado no se recupera al cerrar pestaña.
+
+**Automatización ejecutada:** desde `server/`, `go test -race -count=1 ./...`,
+`go build ./...`, `go vet ./...`, `go mod verify` PASS; `gofmt -l cmd internal`
+sin salida. Desde `web/`, `npm test` (2), `npm run build` y
+`npm run test:e2e` (**24/24 Chromium**) PASS. Resultados/límites en
+[STATUS](docs/STATUS.md).
+El E2E dirigido ejercita las cuentas mixtas/cobertura, horizonte, respuesta perdida
+con reload/retry, intento no recibido luego obsoleto y POST confirmado + GET
+fallido. Origins añade buffer/déficit/USD en compilado/Vite × IP/localhost.
+**Excluidos:** cobro/reparto MVP-04, proyección futura/histórica, garantía de pago,
+prioridades configurables, correcciones, transferencias/conversiones y restore.
+Solo Chromium; sin garantía WCAG completa/lector de pantalla/Safari/Firefox.
+Implementación y pruebas del agente no sustituyen aceptación manual del owner.
+
+### Validación de MVP-03.3 (datos ficticios) — aceptada
+
+Owner confirmó la verificación/aceptación el 2026-12-08. Pasos conservados como
+recorrido reproducible y de regresión; no implica aceptación de 03.1/02.
 
 **Nuevo:** crear/consultar/editar compromisos e ingresos esperados PEN/USD;
 historial de revisiones, pagos parciales, registro atómico de gasto + vínculo,
@@ -181,7 +273,7 @@ Resultados y límites en [STATUS](docs/STATUS.md).
 **Excluidos:** liquidez 03.4, cobro/reparto MVP-04, recurrencia, dividir un gasto
 entre planes, deshacer vínculos, correcciones, transferencias/conversiones y
 backup/restore. Solo Chromium; no conformidad WCAG completa ni lector de
-pantalla/Safari/Firefox verificados. Aceptación manual de 03.3 pendiente.
+pantalla/Safari/Firefox verificados. 03.3 aceptado por el owner.
 
 ### Validación de MVP-03.2 (datos ficticios) — aceptada
 
@@ -470,10 +562,11 @@ No crear otro intento ni borrar la base para resolverlo.
 | `server/internal/ledger/accounts.go` · `CreateAccount`, `ConfigureTimezone`, `Account`, `Events` | Dominio del recorrido y operación transaccional; DTOs monetarios string |
 | `server/internal/ledger/movements.go`, `replay.go` · `RecordMovement`, `checkDailyCloses`, `recordOnce` | Movimientos con validación de cierres; deduplicación transaccional compartida con apertura |
 | `server/internal/ledger/ledger.go` · `InTx`, consultas de saldo | Transacción inmediata y primitivas del ledger |
-| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0008 y constraints |
+| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0009 y constraints |
 | `server/internal/ledger/budgets.go`, `web/src/BudgetPanel.tsx` | Categorías y versiones de límites por mes/moneda; consumo derivado exacto, sin reservas |
 | `server/internal/ledger/{cycles,periods}.go`, `web/src/PlanningPanel.tsx` | Inicio manual, cierre atómico a Sobrante, atribución, calendario y controles coexistentes |
 | `server/internal/ledger/plans.go`, `server/internal/httpapi/plans.go`, `web/src/PlansPanel.tsx` | Planes versionados, parciales, vínculo único y cancelación del remanente; sin cobro ni liquidez |
+| `server/internal/ledger/liquidity.go`, `server/internal/httpapi/liquidity.go`, `web/src/LiquidityPanel.tsx` | Snapshot conservador, cobertura única, horizonte inclusivo y buffer versionado; sin ejecutar saldos |
 | `server/internal/ledger/wallet.go`, `web/src/VirtualWallet.tsx` | Propósitos por moneda; aportes, grupos, metas, cierre mensual y trazabilidad |
 | `server/internal/money/` | Exactitud, formatos y límites; Neg/PercentFloor/Rate tienen políticas pendientes fuera de este recorrido |
 | `web/src/main.tsx` | Composición de pantalla y consultas de cuentas/historial |
@@ -499,7 +592,7 @@ Las respuestas de creación idempotentes son IDs originales, no saldos actuales.
   [presupuestos/liquidez](docs/specs/budget-liquidity.md),
   [distribución](docs/specs/income-distribution.md) y
   [conciliación/recuperación](docs/specs/reconciliation-recovery.md).
-   03.1–03.3 implementados; el resto es documentación de desarrollo, no funcionalidad disponible.
+    03.1–03.4 implementados; el resto es documentación de desarrollo, no funcionalidad disponible.
 - [Playbook](AI_ENGINEERING_PLAYBOOK_V0.1.md), [contexto sanitizado](docs/PRODUCT_CONTEXT.md)
   y [documento maestro](CONTEXTO_MASTERO.md): metodología/intención histórica;
   prevalecen las decisiones aprobadas posteriores.

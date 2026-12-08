@@ -59,7 +59,9 @@ categorías de gasto y presupuestos mensuales; aceptación manual pendiente.
 al iniciar otro ciclo y controles semanales/weekend coexistentes; ver contrato
 y evidencia en la spec y STATUS; aceptado por el owner el 2026-12-08.
 **03.3** añade planes versionados, pagos parciales y vínculo único a gastos
-existentes; esperados sin cobro. Implementado, aceptación manual pendiente.
+existentes; esperados sin cobro. Implementado y aceptado por el owner el 2026-12-08.
+**03.4** añade liquidez conservadora por moneda, horizonte inclusivo,
+cobertura compartida y buffer versionado. Implementado; aceptación owner pendiente.
 No equivale a MVP-03 completo.
 
 ## Aceptación y delegación

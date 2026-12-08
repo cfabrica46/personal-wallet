@@ -1,5 +1,28 @@
 # Arquitectura implementada — cuentas físicas y virtuales
 
+## MVP-03.4 · Liquidez conservadora
+
+`LiquidityPanel` → `GET /api/liquidity?currency=…` → `Liquidity` → `InTx`:
+`projectWallet`, legs físicas, `readPlan` y versiones del buffer se leen bajo
+una sola instantánea. Acumuladores `big.Int` evitan overflow entre cuentas,
+fondos y compromisos; JSON strings/BigInt conservan exactitud. Sin escrituras
+al consultar. Se reutilizan proyección/cierres y pendiente de planes existentes.
+Orden estable por vencimiento y creación persistida consume cada fondo una vez.
+No hay atribución bancaria del propósito ni simulación de saldos futuros.
+
+`POST /api/liquidity/buffer` → `SetLiquidityBuffer` → `recordOnce`:
+comprueba versión observada, añade `planning_writes` + versión inmutable +
+resultado idempotente en la misma transacción. Migración 0009 añade
+`liquidity_buffer_versions` con secuencia/índice y triggers append-only;
+tabla legacy preservada sin inferir un buffer aprobado. La UI congela key/body
+inciertos en sessionStorage, recupera importe al reload y separa éxito de GET
+fallido. Lectura nueva externa invalida el snapshot mostrado; no muestra cifras
+de la moneda anterior mientras carga. Parámetro buffer nunca modifica libros.
+
+No nuevo ADR: stack/dos libros/atomicidad no cambian. Inventario futuro de
+recuperación incluye versiones del buffer y resultados; upgrade/reopen no son
+backup/restore. Regla compartida en dominio §6 y contrato 03.4 en la spec.
+
 ## MVP-03.3 · Planes versionados y pago único
 
 `PlansPanel` → `/api/plans` → `CreatePlan` / `UpdatePlan` / `CancelPlan` /
