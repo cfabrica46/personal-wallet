@@ -4,6 +4,18 @@ Date: 2026-11-30 · Status: accepted
 
 ## Decision
 
+**Actualización MVP-03.2 (2026-12-08):** por decisión aprobada del owner, los
+fondos de gasto cierran al iniciar un nuevo ciclo manual, no al cambiar el mes.
+Los dos libros se mantienen. El cierre guarda transferencias virtuales
+inmutables y su vínculo al nuevo ciclo en la misma transacción/idempotencia.
+`cycle_events` conserva atribuciones sin editar eventos ejecutados.
+`wallet_order` fija el orden de hechos de igual fecha (incluidos timestamps
+iguales); no sustituye la validación física al cierre diario ni afirma
+solvencia intradía. Se preserva la proyección calendario legacy hasta la
+primera apertura, sin reinterpretar balances históricos. Esta actualización
+supersede la regla de cierres mensuales derivados del párrafo siguiente
+únicamente desde la primera apertura manual. No hay tarea de fondo.
+
 **Actualización MVP-02:** se conserva la separación de dos libros. La dimensión
 virtual pasó del par (fondo, banco) al propósito por moneda. `virtual_operations`
 registra ambos extremos de una distribución en una fila o enlaza un gasto

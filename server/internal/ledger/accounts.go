@@ -203,13 +203,15 @@ type Event struct {
 	Currency      string `json:"currency"`
 	CategoryID    string `json:"category_id"`
 	CategoryName  string `json:"category_name"`
+	CycleID       string `json:"cycle_id"`
+	CycleName     string `json:"cycle_name"`
 }
 
 func (s *Service) Events(id string) ([]Event, error) {
 	if _, err := s.Account(id); err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.Query(`SELECT e.id,e.kind,e.effective_date,e.created_at,CAST(l.amount AS TEXT),l.currency,COALESCE(e.category_id,''),COALESCE(c.name,'') FROM events e JOIN legs l ON l.event_id=e.id LEFT JOIN categories c ON c.id=e.category_id WHERE l.account_id=? ORDER BY e.effective_date,e.created_at,e.id`, id)
+	rows, err := s.DB.Query(`SELECT e.id,e.kind,e.effective_date,e.created_at,CAST(l.amount AS TEXT),l.currency,COALESCE(e.category_id,''),COALESCE(c.name,''),COALESCE(ce.cycle_id,''),COALESCE(bc.name,'') FROM events e JOIN legs l ON l.event_id=e.id LEFT JOIN categories c ON c.id=e.category_id LEFT JOIN cycle_events ce ON ce.event_id=e.id LEFT JOIN budget_cycles bc ON bc.id=ce.cycle_id WHERE l.account_id=? ORDER BY e.effective_date,e.created_at,e.id`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +219,7 @@ func (s *Service) Events(id string) ([]Event, error) {
 	out := []Event{}
 	for rows.Next() {
 		var e Event
-		if err := rows.Scan(&e.ID, &e.Kind, &e.EffectiveDate, &e.CreatedAt, &e.AmountMinor, &e.Currency, &e.CategoryID, &e.CategoryName); err != nil {
+		if err := rows.Scan(&e.ID, &e.Kind, &e.EffectiveDate, &e.CreatedAt, &e.AmountMinor, &e.Currency, &e.CategoryID, &e.CategoryName, &e.CycleID, &e.CycleName); err != nil {
 			return nil, err
 		}
 		out = append(out, e)

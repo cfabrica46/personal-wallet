@@ -1,6 +1,13 @@
 export type Settings = { timezone: string | null; today: string | null }
 export type Account = { id: string; name: string; currency: string; kind: string; liquidity: string; balance_minor: string }
-export type FinancialEvent = { id: string; kind: string; effective_date: string; created_at: string; amount_minor: string; currency: string; category_id: string; category_name: string }
+export type FinancialEvent = { id: string; kind: string; effective_date: string; created_at: string; amount_minor: string; currency: string; category_id: string; category_name: string; cycle_id: string; cycle_name: string }
+export type Cycle = { id: string; name: string; start_date: string; started_at: string; end_date: string }
+export type Planning = {
+  cycles: Cycle[]
+  calendar: { id: string; week_start: number; weekend_start: number; weekend_end: number }
+  periods: { id: string; cycle_id: string; currency: string; kind: string; start_date: string; end_date: string; calendar_id: string }[]
+}
+export type PeriodReport = { cycle_id: string; currency: string; kind: string; start_date: string; end_date: string; calendar_id: string; cycle_total_minor: string; rows: BudgetReport['rows'] }
 export type Category = { id: string; name: string; kind: string; archived: boolean }
 export type BudgetReport = { currency: string; month: string; rows: {
   category_id: string; name: string; archived: boolean; consumed_minor: string; limit_minor: string | null; remaining_minor: string | null

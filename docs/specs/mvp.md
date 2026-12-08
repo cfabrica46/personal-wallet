@@ -55,6 +55,9 @@ y puertas de entrada/salida. Las nuevas specs son bases progresivas con
 decisiones pendientes, no afirmaciones de implementación ni contratos finales.
 Excepción ya concretada: **03.1** tiene contrato aprobado e implementación de
 categorías de gasto y presupuestos mensuales; aceptación manual pendiente.
+**03.2** incorpora por aprobación posterior ciclos manuales, cierre de fondos
+al iniciar otro ciclo y controles semanales/weekend coexistentes; ver contrato
+y evidencia en la spec y STATUS.
 No equivale a MVP-03 completo.
 
 ## Aceptación y delegación

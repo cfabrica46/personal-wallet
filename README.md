@@ -7,7 +7,10 @@ ingresos/gastos → saldo e historial por cuenta → retry y reinicio. La
 dinero en cuentas virtuales por moneda.
 
 **Solo evaluación con datos sintéticos.** MVP-03.1 añade categorías de gasto y
-presupuestos mensuales explícitos. No hay todavía transferencias,
+presupuestos mensuales explícitos; 03.2 añade ciclos manuales y controles
+semanales/fin de semana. Iniciar otro ciclo cierra los fondos de gasto a
+Sobrante; un ingreso o cambio de mes no lo hace tras activar ciclos.
+No hay todavía transferencias físicas,
 conversiones, correcciones, archivo de cuentas, dashboard completo ni backup/restore.
 El recorrido no equivale a MVP-01 completo. [Checkpoint](docs/STATUS.md).
 
@@ -90,6 +93,86 @@ Los screenshots/traces quedan ignorados en `web/test-results/`.
 Audits sin hallazgos no prueban seguridad completa.
 
 ## Validación manual: ingresos y gastos — pendiente
+
+### Validación de MVP-03.2 (datos ficticios) — aceptación pendiente
+
+**Nuevo:** abrir ciclo con confirmación, consultar ciclos anteriores,
+atribución inmutable de movimientos, límites de ciclo/semana/fin de semana,
+calendario versionado, intervalos completos y total del ciclo sin doble conteo.
+**Cambiado:** tras la primera apertura, los fondos de gasto cierran a Sobrante
+al iniciar otro ciclo, no al cambiar el mes; ahorros permanecen. La primera
+apertura preserva saldos/cierres legacy, no recupera reservas ya cerradas.
+**También en scope de regresión:** setup, cuentas, ingresos/gastos,
+categorías/archivo, presupuestos por mes calendario de 03.1, asignaciones,
+metas, historial y retry. No se añaden conversiones ni reparto automático.
+
+Desde la raíz, dos terminales:
+
+```sh
+cd web
+npm ci
+npm run build
+```
+```sh
+cd server
+go run ./cmd/wallet -db synthetic-cycles-03.db
+```
+
+Abrir **http://127.0.0.1:8787** o **http://localhost:8787**.
+Para hot reload, detener ese backend y usar desde `server/`
+`go run ./cmd/wallet -db synthetic-cycles-03.db -dev`; desde `web/`,
+`npm run dev`. Abrir **http://127.0.0.1:5173** o **http://localhost:5173**.
+No usar bases reales ni dos backends sobre esta base.
+
+En base sintética nueva, usar la fecha **hoy mostrada por la aplicación**:
+
+1. Confirmar `Etc/UTC`, abrir Caja demo PEN con `1000` y fecha hoy.
+2. En **Ciclos y controles de gasto → Iniciar un nuevo ciclo**, nombre
+   Primer ciclo demo; pulsar **Iniciar ciclo** y revisar/confirmar. Una única
+   apertura, sin cambio de saldo. No existe botón separado de cierre.
+3. Abrir Comida fondo, propósito **Gastos del ciclo**, y Viajes demo,
+   **Ahorro continuo**. Distribuir desde Sin asignar `300` a Comida y `100`
+   a Viajes, fecha hoy. Patrimonio S/ 1.000, sin asignar S/ 600.
+4. Crear categoría Comida demo en la sección de presupuestos mensuales.
+   En Caja registrar gasto `80`, categoría Comida demo, desde Comida fondo,
+   ciclo **Automático**, fecha hoy. Saldo físico S/ 920; fondo S/ 220,
+   ahorro S/ 100, sin asignar S/ 600; ciclo consumido S/ 80.
+5. En **Configurar calendario de controles**, guardar inicio lunes,
+   fin de semana viernes–domingo. Elegir control **Semana**, referencia hoy:
+   ver siete días completos. Guardar límite `50` para Comida demo: consumido
+   S/ 80, restante **S/ −30**, aviso sin bloqueo presupuestario. Cambiar a
+   **Ciclo completo**: consumo S/ 80; total del ciclo sigue S/ 80, no S/ 160.
+   Fin de semana muestra S/ 80 si su intervalo incluye hoy; si no, S/ 0.
+6. En Caja registrar ingreso `200`, fecha hoy. Saldo S/ 1.120 y sin asignar
+   S/ 800; **Primer ciclo demo sigue activo**. Recibir ingreso no abre otro.
+7. Iniciar/confirmar Segundo ciclo demo ese mismo día. Comida queda cero,
+   Sobrante recibe S/ 220, Viajes conserva S/ 100. Patrimonio S/ 1.120 y
+   sin asignar S/ 800 intactos. El ciclo nuevo tiene gasto cero.
+8. Consultar Primer ciclo demo: gasto S/ 80. Su gasto físico conserva
+   **Ciclo: Primer ciclo demo**, pese a abrir otro hoy. Registrar gasto nuevo
+   `10` desde Sin asignar con ciclo Automático/categoría Comida demo:
+   físico S/ 1.110, sin asignar S/ 790, ciclo nuevo consumido S/ 10;
+   anterior sigue S/ 80. Mes calendario de 03.1 muestra S/ 90.
+9. Seleccionar el control semanal guardado del primer ciclo. Cambiar el
+   calendario a martes: ese control conserva su intervalo. Un nuevo intervalo
+   solapado para la misma categoría/moneda/ciclo/tipo debe rechazarse sin
+   escrituras; modificar el control guardado añade versión. USD permanece
+   separado y sin gasto. Reiniciar backend con la misma base: ciclos, vínculos,
+   cierres y límites persisten.
+
+Diagnóstico: revisar fecha efectiva, ciclo atribuido, intervalo completo y
+moneda. Para gastos retroactivos, escoger explícitamente un ciclo compatible;
+no puede dejar descubierto un cierre de fondo ya ejecutado. Antes de la primera
+apertura los movimientos históricos siguen sin ciclo, no se reasignan.
+Ante envío incierto, conservar pestaña/URL y reintentar el mismo envío; ante
+confirmado + lectura fallida, usar **Actualizar ciclos y controles**, solo GET.
+
+Resultados automáticos actuales en [STATUS](docs/STATUS.md). Unit/integración
+cubren fechas controladas marzo–abril y diciembre–enero; el navegador usa hoy y
+verifica mismo día, cierre, controles y retry. Solo Chromium, sin garantía
+WCAG completa ni restauración verificada. Borradores no enviados no se recuperan
+al cerrar la pestaña. Excluidos: 03.3/03.4, conversiones, automatización de
+apertura/reparto, correcciones y export/restore. Aceptación owner pendiente.
 
 ### Validación de MVP-03.1 (datos ficticios) — aceptación pendiente
 
@@ -295,8 +378,9 @@ No crear otro intento ni borrar la base para resolverlo.
 | `server/internal/ledger/accounts.go` · `CreateAccount`, `ConfigureTimezone`, `Account`, `Events` | Dominio del recorrido y operación transaccional; DTOs monetarios string |
 | `server/internal/ledger/movements.go`, `replay.go` · `RecordMovement`, `checkDailyCloses`, `recordOnce` | Movimientos con validación de cierres; deduplicación transaccional compartida con apertura |
 | `server/internal/ledger/ledger.go` · `InTx`, consultas de saldo | Transacción inmediata y primitivas del ledger |
-| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0006 y constraints |
+| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0007 y constraints |
 | `server/internal/ledger/budgets.go`, `web/src/BudgetPanel.tsx` | Categorías y versiones de límites por mes/moneda; consumo derivado exacto, sin reservas |
+| `server/internal/ledger/{cycles,periods}.go`, `web/src/PlanningPanel.tsx` | Inicio manual, cierre atómico a Sobrante, atribución, calendario y controles coexistentes |
 | `server/internal/ledger/wallet.go`, `web/src/VirtualWallet.tsx` | Propósitos por moneda; aportes, grupos, metas, cierre mensual y trazabilidad |
 | `server/internal/money/` | Exactitud, formatos y límites; Neg/PercentFloor/Rate tienen políticas pendientes fuera de este recorrido |
 | `web/src/main.tsx` | Composición de pantalla y consultas de cuentas/historial |
@@ -322,7 +406,7 @@ Las respuestas de creación idempotentes son IDs originales, no saldos actuales.
   [presupuestos/liquidez](docs/specs/budget-liquidity.md),
   [distribución](docs/specs/income-distribution.md) y
   [conciliación/recuperación](docs/specs/reconciliation-recovery.md).
-  03.1 implementado; el resto es documentación de desarrollo, no funcionalidad disponible.
+  03.1/03.2 implementados; el resto es documentación de desarrollo, no funcionalidad disponible.
 - [Playbook](AI_ENGINEERING_PLAYBOOK_V0.1.md), [contexto sanitizado](docs/PRODUCT_CONTEXT.md)
   y [documento maestro](CONTEXTO_MASTERO.md): metodología/intención histórica;
   prevalecen las decisiones aprobadas posteriores.

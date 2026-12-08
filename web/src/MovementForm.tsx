@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, ApiError, type Account, type Fund, type Category } from './api'
+import { api, ApiError, type Account, type Fund, type Category, type Cycle } from './api'
 import { ErrorSummary, FieldError, RequestError, SelectField, useFeedback } from './forms'
 import { decimalToMinor } from './money.mjs'
 
@@ -8,21 +8,23 @@ const fields = {
   amount_minor: { id: 'movement-amount', label: 'Importe' },
   effective_date: { id: 'movement-date', label: 'Fecha efectiva' },
   category_id: { id: 'movement-category', label: 'Categoría del gasto (opcional)' },
+  cycle_id: { id: 'movement-cycle', label: 'Ciclo del movimiento' },
 }
 type Attempt = {
   key: string
-  body: { kind: string; currency: string; amount_minor: string; effective_date: string; fund_id?: string; category_id?: string }
+  body: { kind: string; currency: string; amount_minor: string; effective_date: string; fund_id?: string; category_id?: string; cycle_id?: string }
 }
 type Props = {
   account: Account
   funds: Fund[]
   categories: Category[]
+  cycles: Cycle[]
   today: string
   onRecorded: (id: string) => Promise<void>
   onBusy: (busy: boolean) => void
 }
 
-export function MovementForm({ account, funds, categories, today, onRecorded, onBusy }: Props) {
+export function MovementForm({ account, funds, categories, cycles, today, onRecorded, onBusy }: Props) {
   const storageKey = `wallet.pending-movement.${account.id}`
   const [attempt, setAttempt] = useState<Attempt | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(storageKey) || 'null') } catch { return null }
@@ -30,6 +32,7 @@ export function MovementForm({ account, funds, categories, today, onRecorded, on
   const [kind, setKind] = useState(attempt?.body.kind ?? 'expense')
   const [fund, setFund] = useState(attempt?.body.fund_id ?? '')
   const [category, setCategory] = useState(attempt?.body.category_id ?? '')
+  const [cycle, setCycle] = useState(attempt?.body.cycle_id ?? '')
   const [amount, setAmount] = useState(() => {
     if (!attempt) return ''
     const units = BigInt(attempt.body.amount_minor)
@@ -73,7 +76,7 @@ export function MovementForm({ account, funds, categories, today, onRecorded, on
       } catch (error) { errors.amount_minor = (error as Error).message }
       if (!date || date > today) errors.effective_date = 'Selecciona una fecha efectiva hasta hoy.'
       if (Object.keys(errors).length) { feedback.invalid(errors); return }
-      active = { key: crypto.randomUUID(), body: { kind, currency: account.currency, amount_minor: units, effective_date: date, ...(kind === 'expense' && fund ? {fund_id: fund} : {}), ...(kind === 'expense' && category ? {category_id: category} : {}) } }
+      active = { key: crypto.randomUUID(), body: { kind, currency: account.currency, amount_minor: units, effective_date: date, ...(kind === 'expense' && fund ? {fund_id: fund} : {}), ...(kind === 'expense' && category ? {category_id: category} : {}), ...(cycle ? {cycle_id: cycle} : {}) } }
     }
     working(true)
     try {
@@ -103,6 +106,11 @@ export function MovementForm({ account, funds, categories, today, onRecorded, on
         error={feedback.errors.kind} single={single}>
         <option value="expense">Gasto</option><option value="income">Ingreso</option>
       </SelectField>
+      {cycles.length > 0 && <SelectField field="cycle_id" fields={fields} value={cycle}
+        onChange={value => { setCycle(value); feedback.clear() }} error={feedback.errors.cycle_id} single={single}>
+        <option value="">Automático según fecha; ciclo activo si es hoy</option>
+        {cycles.map(c => <option key={c.id} value={c.id}>{c.name} · {c.start_date}{c.end_date ? ` a ${c.end_date}` : ' · activo'}</option>)}
+      </SelectField>}
       {kind === 'expense' && <SelectField field="category_id" fields={fields} value={category}
         onChange={value => { setCategory(value); feedback.clear() }} error={feedback.errors.category_id} single={single}>
         <option value="">Sin categoría</option>

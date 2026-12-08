@@ -6,11 +6,14 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 
 ## 1. Vocabulary
 - **Account**: real location of money (bank, cash). Has exactly one currency (PEN or USD), a kind (checking, savings, cash, other) and a liquidity class (`liquid` | `reserved`).
-- **Virtual account / fund**: a purpose for money in one currency, independent of the physical account holding it. Savings persist; monthly spending accounts send their remainder to the currency's virtual surplus account at the next month boundary. See [Patrimonial Wallet](patrimonial-wallet.md).
+- **Virtual account / fund**: a purpose for money in one currency, independent of the physical account holding it. Savings persist; spending accounts send their remainder to the currency's virtual surplus account when the next manual budget cycle starts. Calendar rollover is retained only before the first manual cycle, preserving legacy history. See [Patrimonial Wallet](patrimonial-wallet.md).
 - **Fund group**: configurable classification of funds.
 - **Event (movement)**: executed financial fact. Kinds: `opening`, `income`, `expense`, `transfer`, `conversion`, `adjustment`, `reversal`. Composed of one or more **legs** (account, signed amount, currency, role).
 - **Allocation**: change of purpose within one currency. Does not move physical money. Unassigned is a derived amount, not the surplus account.
 - **Budget**: spending limit per category and period. Not an asset.
+- **Budget cycle**: manually opened planning period, independent of receiving income
+  and calendar months. Opening the next closes the previous one; financial dates
+  and immutable cycle attribution are distinct dimensions.
 - **Commitment**: unpaid obligation. Never affects balances until executed.
 - **Expected income**: planned income; becomes an `income` event when received.
 - **Rule**: versioned income-distribution instruction with effective dates.
@@ -42,7 +45,7 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 - **Conversion**: per I5. Source amount and fee require physical coverage and sufficient unassigned in the source currency.
 - **Adjustment**: single signed leg created from reconciliation (or manual correction) with mandatory reason. Adjustments may expose an over-allocated state (`unassigned < 0`), which the UI must surface as a warning — hiding reality is worse than a red flag. Negative adjustments may not overdraw the account below zero.
 - **Reversal**: new corrective event with mirrored legs (and mirrored linked allocation entries), linked via `reverses_event_id`, mandatory reason and explicit effective date. An event can be reversed at most once; reversals cannot be reversed. Rejected if it would overdraw an account or a fund (resolve via reallocation first). Temporal reporting follows §4b; a real refund is not a corrective reversal.
-- **Allocation / reallocation**: use the currency's unassigned or a virtual account. Reject insufficient source balance. Monthly remainder stays reserved in Sobrante until spent or explicitly redistributed.
+- **Allocation / reallocation**: use the currency's unassigned or a virtual account. Reject insufficient source balance. Cycle remainder stays reserved in Sobrante until spent or explicitly redistributed.
 
 ### 4a. Account lifecycle — approved
 - An account's currency is immutable. Editing metadata must not rewrite executed amounts, dates or references.
@@ -75,13 +78,29 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
   changes display metadata, never executed references. Archiving preserves
   history/reports and blocks new uses; no deletion or reactivation in 03.1.
   See [feature contract](budget-liquidity.md#031--contrato-aprobado-2026-12-08).
-- Weekly/weekend periods remain provisional. The earlier one-active-budget-per-
-  category/currency interpretation does not constrain the approved explicit
-  monthly history; coexistence with sublimits must be decided in 03.2.
+- **03.2 approved, 2026-12-08:** a manual cycle is global, with amounts and reports
+  always separate by currency. Income never opens it. Starting another cycle
+  atomically transfers remaining spending-fund balances to each currency's
+  surplus; savings, physical wealth and unassigned are preserved. There is no
+  separate close action or automatic conversion/distribution.
+- Movements keep their cycle attribution when another opens, even on the same
+  day. Date-only backdated input can explicitly choose a compatible cycle;
+  otherwise use the latest cycle whose start day is not after the effective day.
+  Pre-cycle history is not retroactively attributed. Manual closure entries are
+  immutable; reject backdating that would invalidate their coverage.
+- Cycle, weekly and weekend controls may coexist, without adding their
+  consumption together. Weeks start on a configured weekday; weekends are
+  configured consecutive inclusive weekdays. Saved controls retain full date
+  intervals and calendar versions across month/year boundaries. Limits are
+  explicit and versioned, not recurring. Distinct overlapping intervals of the
+  same kind/category/currency/cycle are rejected.
+- Calendar-month reporting/budgets from 03.1 remain separate. A new cycle is
+  opened today in the reporting timezone; initial activation preserves earlier
+  legacy calendar closures and current balances. See the [03.2 contract](budget-liquidity.md).
 - Spending reports must preserve original expenses and apply corrective effects by their effective dates (§4b). The previous blanket exclusion of reversed expenses is superseded; precise budget-period behavior belongs in its feature spec.
 - **Operational liquidity**: the earlier per-bank unassigned formula is superseded. MVP-03 must determine how physical liquidity classes and global purpose restrictions interact.
 - **Available to spend** (per currency) = operational liquidity − pending commitments in that currency due before the next expected income date (or all pending commitments if none is expected) − configured liquidity buffer. Negative result = potential shortfall. Commitments linked to a funded fund are excluded (money already reserved) to avoid double counting.
-- Pending before this feature: configurable weekend boundaries, monthly controls with weekly sublimits, budget validity/history, partially funded or competing commitments, liquidity eligibility of reserved money, horizon inclusivity and overdue obligations. In particular, excluding an entire commitment merely because its fund has some money is not an approved general rule. Do not implement this provisional formula as a complete available-to-spend contract.
+- Pending for liquidity/plans: partially funded or competing commitments, liquidity eligibility of reserved money, horizon inclusivity and overdue obligations. In particular, excluding an entire commitment merely because its fund has some money is not an approved general rule. Do not implement this provisional formula as a complete available-to-spend contract.
 
 ## 7. Reconciliation workflow
 1. Record the observed balance of an account at a timestamp; the system snapshots the recorded balance and shows the difference.

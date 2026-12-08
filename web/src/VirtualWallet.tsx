@@ -3,11 +3,12 @@ import { api, ApiError, type Fund, type Wallet } from './api'
 import { decimalToMinor, formatMoney } from './money.mjs'
 
 type Attempt = { path: string; key: string; body: Record<string,string> }
-type Props = { wallets: Wallet[]; today: string; locked: boolean; refresh: () => Promise<void>; onBusy: (busy: boolean) => void }
+type Props = { wallets: Wallet[]; today: string; cyclesStarted: boolean; locked: boolean; refresh: () => Promise<void>; onBusy: (busy: boolean) => void }
 const storage = 'wallet.pending-virtual'
 const kinds: Record<string,string> = {
   contribution: 'Aporte', release: 'Liberación', transfer: 'Reasignación', rollover: 'Cierre mensual', expense: 'Gasto',
   manual: 'Asignación histórica', reallocation: 'Reasignación histórica', reversal: 'Reversa', income_distribution: 'Distribución',
+  cycle_rollover: 'Cierre de ciclo',
 }
 
 function Goal({ fund, currency }: { fund: Fund; currency: string }) {
@@ -19,7 +20,7 @@ function Goal({ fund, currency }: { fund: Fund; currency: string }) {
     <>Faltan {formatMoney(target - balance, currency)}.{next < target && <> Próximo hito: {formatMoney(next, currency)}.</>}</>}</p>
 }
 
-export function VirtualWallet({ wallets, today, locked, refresh, onBusy }: Props) {
+export function VirtualWallet({ wallets, today, cyclesStarted, locked, refresh, onBusy }: Props) {
   const [pending, setPending] = useState<Attempt | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(storage) || 'null') } catch { return null }
   })
@@ -75,7 +76,7 @@ export function VirtualWallet({ wallets, today, locked, refresh, onBusy }: Props
       {w && <div key={currency}>
         <p className="wallet-totals">Patrimonio físico: <strong>{formatMoney(w.physical_minor,currency)}</strong> · Sin asignar: <strong>{formatMoney(w.unassigned_minor,currency)}</strong></p>
         {w.funds.map(f => <details key={f.id}><summary>{f.name} · {formatMoney(f.balance_minor,currency)}</summary>
-          <p>{f.purpose === 'monthly' ? 'Mensual: el remanente pasa a Sobrante.' : f.purpose === 'surplus' ? 'Acumula los remanentes de meses anteriores.' : 'Ahorro continuo.'} {f.group}</p>
+          <p>{f.purpose === 'monthly' ? (cyclesStarted ? 'Gasto del ciclo: el remanente pasa a Sobrante al iniciar otro ciclo.' : 'Mensual legacy: el remanente pasa a Sobrante hasta activar el primer ciclo.') : f.purpose === 'surplus' ? 'Acumula los remanentes de cierres anteriores.' : 'Ahorro continuo.'} {f.group}</p>
           <Goal fund={f} currency={currency} />
           {f.purpose !== 'surplus' && <form autoComplete="off" onSubmit={e => submit(e,'/fund-group')}>
             <input type="hidden" name="fund_id" value={f.id}/>
@@ -90,7 +91,7 @@ export function VirtualWallet({ wallets, today, locked, refresh, onBusy }: Props
         <details><summary>Abrir cuenta virtual</summary>
           <form onSubmit={e => submit(e,'/funds')} autoComplete="off">
             <label>Nombre virtual<input required name="name" maxLength={100}/></label>
-            <div className="form-field"><label htmlFor="virtual-purpose">Propósito</label><select id="virtual-purpose" name="purpose"><option value="saving">Ahorro continuo</option><option value="monthly">Gastos del mes</option></select></div>
+            <div className="form-field"><label htmlFor="virtual-purpose">Propósito</label><select id="virtual-purpose" name="purpose"><option value="saving">Ahorro continuo</option><option value="monthly">{cyclesStarted ? 'Gastos del ciclo' : 'Gastos del mes'}</option></select></div>
             <label>Grupo (opcional)<input name="group" maxLength={100}/></label>
             <label>Meta en {currency} (opcional)<input inputMode="decimal" name="target_minor"/></label>
             <label>Intervalo de hitos (opcional)<input inputMode="decimal" name="milestone_minor"/></label>

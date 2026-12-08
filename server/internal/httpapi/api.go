@@ -55,6 +55,59 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 // New allows only explicit local hosts/origins. No wildcard CORS or cookies.
 func New(s *ledger.Service, origins []string, staticDir string) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/planning", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.Planning()
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
+	mux.HandleFunc("POST /api/cycles", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.CycleInput
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.StartCycle(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("POST /api/planning/calendar", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.CalendarInput
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.SetCalendar(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("POST /api/planning/budgets", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.PeriodBudgetInput
+		if !decode(w, r, &in) {
+			return
+		}
+		id, err := s.SetPeriodBudget(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /api/planning/budgets", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		v, err := s.PeriodBudgets(ledger.PeriodQuery{CycleID: q.Get("cycle_id"), Currency: money.Currency(q.Get("currency")), Kind: q.Get("kind"), ReferenceDate: q.Get("reference_date"), CalendarID: q.Get("calendar_id"), PeriodID: q.Get("period_id")})
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, v)
+	})
 	mux.HandleFunc("GET /api/categories", func(w http.ResponseWriter, r *http.Request) {
 		v, err := s.Categories()
 		if err != nil {

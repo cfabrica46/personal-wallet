@@ -1,6 +1,90 @@
 # Current status
 
-## Checkpoint actual — MVP-03.1, 2026-12-08
+## Checkpoint actual — MVP-03.2, 2026-12-08
+
+- **Alcance aprobado e implementado:** ciclo presupuestario manual,
+  cierre implícito del anterior al abrir otro, restante de fondos de gasto
+  a Sobrante PEN/USD; atribución inmutable incluso con aperturas el mismo día.
+  Controles explícitos/versionados de ciclo, semana y fin de semana,
+  calendario configurable y controles coexistentes sin doble conteo.
+  Mes calendario 03.1 sigue separado. No conversiones, reparto automático,
+  03.3/03.4 ni correcciones. [Contrato](specs/budget-liquidity.md).
+- **Modalidad B, C3/U2/R3:** owner resolvió ciclo manual, cierre de fondos y
+  pertenencia de gastos; código cruza UI/API/migración con historia/dinero.
+  Aprendizaje: separar fecha efectiva, fecha de registro y ciclo atribuido;
+  recibir dinero no inicia uno y un límite no reserva fondos.
+- **Git de entrada:** limpio en `main`, `c7b224f`. Sin staging/commit/push.
+  Aceptación owner de 03.1 sigue pendiente; no se infiere de continuar 03.2.
+- **Implementación:** `cycles.go` / `StartCycle` usa `previous_id` observado
+  y `recordOnce`; una transacción abre ciclo, cierra fondos de ambas monedas
+  con transferencias virtuales y persiste replay. Ahorros, patrimonio y
+  Sin asignar se conservan. `wallet_order` fija orden de operaciones de igual
+  fecha/timestamp. 0007 conserva resultados y orden legacy; primera apertura
+  preserva saldos/cierres calendario anteriores y activa nueva política.
+  Gastos/aportes retroactivos no reescriben cierres ejecutados.
+- **Recorrido de aprendizaje:** `PlanningPanel` → `POST /api/cycles` →
+  `StartCycle` → `recordOnce` / `InTx` → `budget_cycles` +
+  `virtual_operations` / `cycle_rollovers` → `projectWallet` → commit.
+  `MovementForm` → `RecordMovement` → `cycle_events`; `PeriodBudgets` agrega
+  legs por ciclo/fecha/moneda con `big.Int`; total del ciclo se cuenta una vez.
+  Intervalos guardados retienen calendario e identidad al cambiar el límite.
+- **Pruebas Go:** `go test -race -count=1 ./...` PASS final incluyendo
+  fronteras marzo–abril/diciembre–enero, Lima, ingreso sin nueva apertura,
+  conservación PEN/USD/ahorro, importes superiores a int64, mismo día,
+  rollback, concurrencia, restart/retry, solapamientos y calendarios.
+  Incluye regresión de identidad estable tras múltiples versiones.
+  `go build ./...`, `go vet ./...`, `go mod verify`: PASS;
+  `gofmt -l cmd internal`: vacío. `planning_test.go` mantiene rechazos de origen/JSON/
+  días inválidos y operaciones sin eventos físicos. Upgrade 0006 conserva
+  límite mensual y fingerprint/resultados anteriores.
+- **Pruebas web:** `npm test` (2), `npm run build`: PASS.
+  `npx playwright test tests/e2e/origins.spec.ts`: 4/4 PASS tras fixes,
+  con ciclos/cierre/límite semanal en compilado/Vite × IP/localhost.
+  `npm run test:e2e` final: **18/18 Chromium PASS**, incluido lost-response/
+  reload/retry de apertura y GET fallido después de POST confirmado sin
+  repetir escritura; calendario/solapamiento y control guardado tras editar.
+- **Errores/fixes:** TDD inicial rojo por servicios ausentes. El primer E2E
+  extendido encontró formulario colapsado tras cambiar moneda: corregido el
+  recorrido para abrirlo, sin quitar la comprobación. El cálculo esperado
+  de Sobrante omitía S/ 2,50 legacy; se fijó baseline explícito y se exige
+  S/ 3,25 tras sumar cierre de S/ 0,75, conservando Sin asignar S/ 0,50.
+  Timeout dejó transitoriamente lock Vite; PID del test ya no existía al
+  inspeccionar, sin matar procesos del owner ni usar bypass.
+  Revisión detectó IDs aleatorios como representante de un control:
+  ahora se usa la primera revisión, con regresión de múltiples versiones.
+- **Skills/revisión:** domain-discovery para contrato; frontend-design
+  preservando el diseño existente; ui-ux-pro-max para confirmación irreversible
+  y feedback; web-design-guidelines para etiquetas, foco, controles y estados.
+  Capturas desktop/375px inspeccionadas; sin overflow horizontal de página.
+  Sin dependencias nuevas ni búsquedas remotas. No garantía WCAG completa,
+  lector de pantalla, Safari/Firefox ni recuperación por backup.
+- **DIA:** dominio/PW-06 y ADR-0002 actualizan cierre manual; spec 03.2
+  documenta transición legacy, fechas/atribución, rutas/errores y límites.
+  README contiene [checklist manual](../README.md#validación-de-mvp-032-datos-ficticios--aceptación-pendiente)
+  con funciones nuevas/cambiadas/disponibles, comandos/URLs, pasos y resultados.
+  Arquitectura, hoja de ruta, MVP y STATUS sincronizados.
+- **Diagnóstico/manual pendiente:** contrastar ciclo del evento con fecha
+  efectiva y periodo consultado, no solo nombre de mes. Un rechazo al abrir
+  por ciclo obsoleto se resuelve actualizando planificación; envío incierto
+  conserva key/body/pestaña, confirmado + GET fallido solo reintenta lectura.
+  Antes del primer ciclo los eventos históricos siguen sin atribución.
+  Sin edición/archivo de ciclos ni borrado de límites; solo datos sintéticos.
+- **Propuesta de commit, no ejecutada:**
+  `feat: add manual budget cycles and versioned period controls`.
+  Incluir `README.md`, `docs/{STATUS,ARCHITECTURE,IMPLEMENTATION_ROADMAP}.md`,
+  `docs/adr/0002-ledger-model.md`,
+  `docs/specs/{domain,patrimonial-wallet,budget-liquidity,mvp}.md`,
+  `server/internal/httpapi/{api.go,planning_test.go}`,
+  `server/internal/ledger/{accounts.go,movements.go,replay.go,wallet.go,cycles.go,cycles_test.go,periods.go}`,
+  `server/internal/sqlite/{db_test.go,migrations/0007_planning_cycles.sql}`,
+  `web/src/{api.ts,main.tsx,MovementForm.tsx,VirtualWallet.tsx,PlanningPanel.tsx}`,
+  `web/tests/e2e/{origins.spec.ts,planning.spec.ts,planning-flow.ts}`.
+  Excluir bases, artefactos, sesiones, screenshots/traces y test-results.
+- **Siguiente salida:** recoger observados del owner para aceptación manual
+  (checklist README); luego acordar 03.3, estados/parciales y
+  vinculación a eventos. No avanzar automáticamente.
+
+## Checkpoint anterior — MVP-03.1, 2026-12-08
 
 - **Alcance aprobado e implementado:** categorías de gasto opcionales,
   renombrado/archivo confirmado, límites explícitos por categoría/moneda/mes,

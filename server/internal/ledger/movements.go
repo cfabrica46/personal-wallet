@@ -17,6 +17,7 @@ type MovementInput struct {
 	EffectiveDate string         `json:"effective_date"`
 	FundID        string         `json:"fund_id,omitempty"`
 	CategoryID    string         `json:"category_id,omitempty"`
+	CycleID       string         `json:"cycle_id,omitempty"`
 }
 
 type RecordedMovement struct {
@@ -68,6 +69,9 @@ func (s *Service) RecordMovement(accountID string, in MovementInput, key string)
 		_, err = tx.Exec(`INSERT INTO events(id,kind,occurred_at,created_at,idempotency_key,effective_date,category_id) VALUES(?,?,?,?,?,?,NULLIF(?,''))`,
 			result.eventID, in.Kind, in.EffectiveDate, now.UTC().Format(time.RFC3339Nano), key, in.EffectiveDate, in.CategoryID)
 		if err != nil {
+			return err
+		}
+		if err = attributeCycle(tx, result.eventID, in.CycleID, in.EffectiveDate); err != nil {
 			return err
 		}
 		_, err = tx.Exec(`INSERT INTO legs(id,event_id,account_id,amount,currency,role) VALUES(?,?,?,?,?,'main')`,

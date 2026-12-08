@@ -1,7 +1,7 @@
 # MVP-03 · Presupuestos y liquidez
 
-Estado: 03.1 aprobado e implementado, aceptación manual pendiente, 2026-12-08.
-03.2–03.4 siguen como base de desarrollo, no implementados. La aprobación del
+Estado: 03.1 y 03.2 aprobados e implementados, 2026-12-08.
+Aceptación manual pendiente. 03.3–03.4 siguen como base de desarrollo. La aprobación del
 plan no resuelve las decisiones pendientes enumeradas aquí. Modalidad B.
 Fuentes: [dominio](domain.md), [MVP](mvp.md),
 [Tracker](financial-tracker.md) y [hoja de ruta](../IMPLEMENTATION_ROADMAP.md).
@@ -35,7 +35,7 @@ No completar implícitamente todo el backlog de MVP-01.
 | Tramo | Propuesta o alternativas pendientes | Condición de salida |
 |---|---|---|
 | 03.1 | Aprobado: categoría opcional, límite explícito por mes/moneda sin repetición, versiones de límite, renombrado y archivo sin borrar historia, exceso con aviso. | Contrato abajo; implementación y validación en STATUS. Aceptación manual pendiente. |
-| 03.2 | Presupuestos excluyentes frente a mensual con sublímites. Días soportados del fin de semana, cruce de mes y vigencia de configuración. | Límites de cada periodo y gasto compartido entre controles definidos sin doble conteo agregado. |
+| 03.2 | Aprobado: ciclo manual, cierre de fondos al abrir el siguiente, atribución inmutable, controles de ciclo/semana/weekend coexistentes y calendario versionado. | Implementado y verificado automáticamente; aceptación owner pendiente. Evidencia en STATUS. |
 | 03.3 | Cobros/pagos parciales, vinculación de eventos existentes, modificación/cancelación tras ejecución parcial y referencias archivadas. | Estados y transiciones compartidos con MVP-04; ningún plan ejecutado dos veces. |
 | 03.4 | Interacción de cuentas `liquid/reserved` con propósitos globales, asignación de cobertura entre compromisos competidores, horizonte inclusivo/exclusivo, vencidos y esperados atrasados o parciales. | Fórmula con desglose validada con dinero en cuentas mixtas y reservas insuficientes. |
 
@@ -60,6 +60,82 @@ Son obligaciones futuras, no evidencia de pruebas realizadas.
 | BL-08 · I4/I9 | Cero/importe inválido, moneda incompatible, referencia inválida, conflicto de key o fallo intermedio: error explícito sin ejecución parcial. Concurrencia y restart/retry no duplican gasto. | U/I/E |
 
 ## Contrato técnico a cerrar
+
+### 03.2 · Contrato aprobado y plan de implementación, 2026-12-08
+
+El owner aprobó controles simultáneos por categoría/moneda, semana configurable,
+fin de semana consecutivo configurable, límites explícitos versionados y sin
+repetición; exceso avisa sin bloquear. El ajuste posterior sustituye la
+atribución exclusivamente mensual por **ciclo presupuestario manual**:
+
+- Recibir ingreso no inicia ciclo. `Iniciar ciclo` abre uno global (reportes
+  siempre separados por moneda), cierra implícitamente el anterior y transfiere
+  su restante de fondos de gasto (`monthly` legacy) a Sobrante en ambas monedas,
+  atómicamente. Ahorros, patrimonio físico y Sin asignar no cambian.
+- Conversiones/asignaciones posteriores son manuales; no se implementan
+  conversiones ni automatización de reparto en 03.2.
+- Cada movimiento nuevo conserva una atribución inmutable. Gastos registrados
+  antes de abrir otro ciclo permanecen en el anterior, aun en la misma fecha.
+  Para backdating se permite seleccionar un ciclo cuyo rango de días incluya
+  la fecha; el día compartido de apertura puede pertenecer a ambos según
+  elección explícita. No se categoriza ni atribuye retrospectivamente historia
+  previa. La fecha efectiva y el reporte mensual calendario se conservan.
+- La apertura usa hoy en timezone configurada, sin apertura futura/retroactiva.
+  Antes del primer ciclo se conserva la proyección legacy. La primera apertura
+  establece el corte de política sin revertir cierres calendario anteriores y
+  conserva los saldos existentes; a partir de ella solo otra apertura cierra
+  fondos de gasto. Se informa esta transición en UI.
+- Los cierres manuales guardan transferencias virtuales inmutables; un gasto o
+  aporte retroactivo que invalide un cierre ya ejecutado se rechaza, no lo
+  reescribe. Un orden persistido resuelve operaciones de la misma fecha incluso
+  con timestamps iguales, sin prometer solvencia física intradía.
+- El calendario tiene versiones (inicio de semana, inicio/fin de weekend,
+  días inclusivos 0=domingo…6=sábado). Cada control semanal/weekend guarda su
+  intervalo completo y la versión usada. Se elige una fecha de referencia:
+  semana que la contiene; weekend cuyo inicio cae en esa semana.
+  Intervalos cruzan mes/año sin recorte ni prorrateo. Ciclo controla sus
+  movimientos atribuidos; semana/weekend filtran además por fecha efectiva.
+- Cambiar calendario no redefine controles guardados, que siguen consultables.
+  Solapamientos distintos dentro del mismo tipo/categoría/moneda/ciclo se
+  rechazan; versiones del mismo intervalo sí. Tipos distintos pueden coexistir.
+  El límite del ciclo no es el presupuesto mensual calendario de 03.1.
+- Se consulta cada control por separado y un total de gasto del ciclo contado
+  una vez. Sin límite: restante nulo. No se suman consumos de controles.
+
+Plan vertical: migración posterior a 0006 con ciclos, atribuciones, calendario,
+versiones de límites, resultados idempotentes y orden de operaciones; servicios
+transaccionales/replay; REST JSON estricto; panel integrado sin rediseño;
+pruebas de mismo día, frontera calendario, conservación, rollback/concurrencia,
+upgrade/retry anterior, monedas y E2E compilado/Vite × aliases loopback.
+BL-03/08 se amplían con estos casos. C3/U2/R3, modalidad B. No 03.3/03.4.
+
+Superficies REST implementadas:
+- `GET /api/planning`: ciclos ordenados por apertura, calendario vigente y
+  controles guardados (con intervalos/versiones de calendario inspeccionables).
+- `POST /api/cycles` `{name,previous_id}` → `{id}`. `previous_id` es el ciclo
+  activo observado (vacío para la primera apertura); 409 `stale_cycle` si cambió.
+  Evita dos aperturas concurrentes con diferentes keys sobre la misma base.
+- `POST /api/planning/calendar`
+  `{week_start,weekend_start,weekend_end}` → `{id}`. Días enteros requeridos.
+- `GET /api/planning/budgets` con `cycle_id,currency,kind` (`cycle|weekly|weekend`),
+  `reference_date,calendar_id` para intervalos nuevos o `period_id` para un
+  control guardado. Devuelve intervalo completo, filas exactas y
+  `cycle_total_minor` contado una vez. No atribuye gastos históricos sin ciclo.
+- `POST /api/planning/budgets`: campos de consulta + `category_id,amount_minor`
+  → `{id}`. Un control guardado mantiene su intervalo aunque cambie calendario.
+  409 `stale_calendar` o `overlapping_period`; 422 referencias/días/importe
+  inválidos; categoría archivada no admite límites nuevos.
+- Movimiento añade `cycle_id,omitempty`. Ausente conserva fingerprint de
+  clientes previos; la atribución automática se persiste en la primera
+  ejecución, nunca se recalcula en replay. Una key de movimiento legacy
+  ejecutado antes de ciclos tampoco lo atribuye retrospectivamente.
+
+Todas las mutaciones usan `recordOnce` con resultado durable. 400 key/JSON
+inválido; 422 `invalid_cycle`, `invalid_calendar`, `invalid_period`, fechas,
+moneda, categoría e importe; 409 reloj anterior al ciclo; 503 base ocupada.
+Rollback abarca nuevo ciclo, cierre PEN/USD y deduplicación. La apertura no
+crea eventos físicos. Los importes de cierre superiores a int64 se dividen en
+legs virtuales int64 enlazadas al mismo ciclo, con total exacto.
 
 ### 03.1 · Contrato aprobado, 2026-12-08
 
@@ -129,6 +205,27 @@ export/restore ni verifica todavía recuperación por backup.
 
 ## Validación y aprendizaje
 
+### Evidencia 03.2 · 2026-12-08
+
+- BL-03/08 y PW-06: `server/internal/ledger/cycles_test.go` cubre gasto abril
+  en ciclo marzo, calendario mensual separado, límites coexistentes/total único,
+  cierre PEN/USD, ahorro/Sin asignar conservados, income sin apertura,
+  mismo día, backdating inválido, rollover mayor a int64, Lima/año nuevo,
+  rollback, concurrencia, reapertura/retry, versiones e identidad estable.
+- `httpapi/planning_test.go`: rutas, key/JSON/días inválidos, stale cycle,
+  origen hostil y ausencia de eventos físicos. `sqlite/db_test.go` conserva
+  replay de 0002/0005 y añade upgrade desde 0006 con límite mensual previo.
+- `web/tests/e2e/planning.spec.ts`: confirmación/cancelación, apertura con
+  respuesta perdida y reload/retry, GET fallido tras POST confirmado sin
+  repetir escritura, calendario, límites/solapamiento y controles guardados.
+  `planning-flow.ts` / `origins.spec.ts`: gasto de ciclo, límite semanal,
+  cierre y consulta anterior en compilado/Vite × IP/localhost.
+- `go test -race -count=1 ./...`, build/vet/mod verify, npm test/build:
+  PASS. `npm run test:e2e`: **18/18 Chromium PASS**; screenshots móvil/desktop
+  inspeccionados. No cobertura WCAG completa, Safari/Firefox ni backup/restore.
+  [Manual owner](../../README.md#validación-de-mvp-032-datos-ficticios--aceptación-pendiente)
+  pendiente. BL-04–07 siguen diferidos, no 03.3/03.4.
+
 ### Evidencia 03.1 · 2026-12-08
 
 - BL-01/02/08: `server/internal/ledger/budgets_test.go`, pruebas HTTP
@@ -142,7 +239,7 @@ export/restore ni verifica todavía recuperación por backup.
   [detalle y límites](../STATUS.md). Chromium 16/16, no conformidad WCAG
   completa ni otros navegadores. [Manual reproducible](../../README.md#validación-de-mvp-031-datos-ficticios--aceptación-pendiente)
   pendiente de observados del owner.
-- BL-03–07 y el recorrido integrado siguiente son **futuros**; BL-04 depende
+- BL-04–07 y el recorrido integrado siguiente son **futuros**; BL-04 depende
   de correcciones. No inferir implementación de 03.2–03.4 o restauración.
 
 Recorrido manual previsto: crear categoría/límite → gastar 80 → verificar 220

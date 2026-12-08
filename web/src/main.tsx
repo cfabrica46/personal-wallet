@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { api, type Settings, type Account, type FinancialEvent, type Wallet, type Category } from './api'
+import { api, type Settings, type Account, type FinancialEvent, type Wallet, type Category, type Planning } from './api'
 import { VirtualWallet } from './VirtualWallet'
 import { AccountForm, TimezoneForm } from './forms'
 import { MovementForm } from './MovementForm'
 import { BudgetPanel } from './BudgetPanel'
+import { PlanningPanel } from './PlanningPanel'
 import { formatMoney } from './money.mjs'
 import './style.css'
 
@@ -16,6 +17,7 @@ function App() {
   const [wallets, setWallets] = useState<Wallet[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [revision, setRevision] = useState(0)
+  const [planning, setPlanning] = useState<Planning>({ cycles: [], calendar: {id:'', week_start:1, weekend_start:6, weekend_end:0}, periods: [] })
   const [selected, setSelected] = useState<Account | null>(null)
   const [events, setEvents] = useState<FinancialEvent[]>([])
   const [loading, setLoading] = useState(true)
@@ -32,10 +34,11 @@ function App() {
     const [s, list] = await Promise.all([api<Settings>('/settings'), api<Account[]>('/accounts')])
     setSettings(s); setAccounts(list)
     if (s.timezone) {
-      const [walletList, categoryList] = await Promise.all([
+      const [walletList, categoryList, planningState] = await Promise.all([
         Promise.all(['PEN','USD'].map(c => api<Wallet>(`/wallet/${c}`))), api<Category[]>('/categories'),
+        api<Planning>('/planning'),
       ])
-      setWallets(walletList); setCategories(categoryList)
+      setWallets(walletList); setCategories(categoryList); setPlanning(planningState)
     }
     if (id) {
       const [account, history] = await Promise.all([api<Account>(`/accounts/${id}`), api<FinancialEvent[]>(`/accounts/${id}/events`)])
@@ -65,7 +68,9 @@ function App() {
       {loadError && <div role="alert" className="message error">{loadError}<button type="button" onClick={initialLoad}>Reintentar carga</button></div>}
       {loading ? <p role="status">Cargando cuentas…</p> : !settings ? <p>No se pudo conectar con la aplicación local.</p> : !settings.timezone ?
         <TimezoneForm onConfigured={s => {setSettings(s); void selectAccount()}} /> :
-        <><VirtualWallet wallets={wallets} today={settings.today || ''} refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
+        <><VirtualWallet wallets={wallets} today={settings.today || ''} cyclesStarted={planning.cycles.length > 0} refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
+        <PlanningPanel planning={planning} categories={categories} today={settings.today || ''} revision={revision}
+          refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
         <BudgetPanel categories={categories} today={settings.today || ''} revision={revision}
           refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
         <div className="grid">
@@ -82,10 +87,10 @@ function App() {
               <p className="balance">{formatMoney(selected.balance_minor, selected.currency)}</p><h3>Historial</h3>
               <p className="muted">La apertura establece el saldo; no es un ingreso.</p>
               <div className="table-scroll"><table><thead><tr><th scope="col">Evento</th><th scope="col">Fecha efectiva</th><th scope="col">Importe</th></tr></thead>
-                  <tbody>{events.map(event => <tr key={event.id}><td>{eventNames[event.kind] ?? event.kind}{event.kind === 'expense' && <small>{event.category_name || 'Sin categoría'}</small>}<small>Registrado: {event.created_at}</small></td><td>{event.effective_date}</td><td>{formatMoney(event.amount_minor, event.currency)}</td></tr>)}</tbody>
+                  <tbody>{events.map(event => <tr key={event.id}><td>{eventNames[event.kind] ?? event.kind}{event.kind === 'expense' && <small>{event.category_name || 'Sin categoría'}</small>}{event.cycle_name && <small>Ciclo: {event.cycle_name}</small>}<small>Registrado: {event.created_at}</small></td><td>{event.effective_date}</td><td>{formatMoney(event.amount_minor, event.currency)}</td></tr>)}</tbody>
                </table></div>
                <fieldset disabled={reading || openingBusy || walletBusy}>
-                   <MovementForm key={selected.id} account={selected} funds={wallets.find(w => w.currency === selected.currency)?.funds || []} categories={categories} today={settings.today || ''} onRecorded={refresh} onBusy={setMovementBusy} />
+                   <MovementForm key={selected.id} account={selected} funds={wallets.find(w => w.currency === selected.currency)?.funds || []} categories={categories} cycles={planning.cycles} today={settings.today || ''} onRecorded={refresh} onBusy={setMovementBusy} />
                </fieldset>
             </div>}
           </section>

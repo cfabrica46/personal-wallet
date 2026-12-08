@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
+import { exercisePlanning } from './planning-flow'
 
 let temporary: string
 let binary: string
@@ -172,6 +173,7 @@ for (const mode of ['static', 'vite'] as const) {
         await budgets.getByLabel('Moneda del presupuesto').selectOption('USD')
         await expect(budgets.getByRole('row', { name: /Comida categoría demo/ })).toContainText('Sin presupuesto')
         await expect(budgets.getByRole('row', { name: /Comida categoría demo/ })).toContainText('US$ 0.00')
+        await exercisePlanning(page)
       } finally {
         await stop(vite?.child)
         await stop(backend.child)

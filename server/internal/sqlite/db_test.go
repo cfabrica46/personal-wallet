@@ -83,8 +83,8 @@ func TestMigrateRepeatedInitialization(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 6 {
-		t.Fatalf("migration count = %d, want 6", n)
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 7 {
+		t.Fatalf("migration count = %d, want 7", n)
 	}
 	if n := scalarInt(t, db, `SELECT week_start FROM settings WHERE id=1`); n != 4 {
 		t.Fatalf("repeated migration overwrote settings: %d", n)
@@ -106,8 +106,8 @@ func TestOpenReopensPersistentDatabase(t *testing.T) {
 	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM categories WHERE id='synthetic-category'`); n != 1 {
 		t.Fatal("synthetic record did not survive close/reopen")
 	}
-	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 6 {
-		t.Fatalf("migration count after reopening = %d, want 6", n)
+	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 7 {
+		t.Fatalf("migration count after reopening = %d, want 7", n)
 	}
 	var journal string
 	if err := reopened.QueryRow(`PRAGMA journal_mode`).Scan(&journal); err != nil || journal != "wal" {
@@ -413,5 +413,46 @@ func TestUpgradeFromFivePreservesMovementCategoryAndMetadata(t *testing.T) {
 	defer rows.Close()
 	if rows.Next() {
 		t.Fatal("broken foreign key after migration")
+	}
+}
+
+func TestUpgradeFromSixPreservesMonthlyBudgetReplay(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	execSQL(t, db, `PRAGMA foreign_keys=ON`)
+	execSQL(t, db, `CREATE TABLE schema_migrations(name TEXT PRIMARY KEY,applied_at TEXT DEFAULT CURRENT_TIMESTAMP)`)
+	for _, name := range []string{"0001_init.sql", "0002_account_opening.sql", "0003_movement_replay.sql", "0004_fund_reservations.sql", "0005_virtual_wallet.sql", "0006_monthly_budgets.sql"} {
+		body, err := migrationFS.ReadFile("migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		execSQL(t, db, string(body))
+		execSQL(t, db, `INSERT INTO schema_migrations(name) VALUES(?)`, name)
+	}
+	execSQL(t, db, `INSERT INTO categories(id,name,kind) VALUES('c','Demo','expense')`)
+	execSQL(t, db, `INSERT INTO monthly_budget_versions(id,category_id,currency,month,amount,created_at) VALUES('b','c','PEN','2026-03',30000,'2026-03-01')`)
+	const payload = `{"Operation":"set-monthly-budget","category_id":"c","currency":"PEN","month":"2026-03","amount_minor":"30000"}`
+	execSQL(t, db, `INSERT INTO idempotent_requests(request_key,payload_hash,budget_version_id) VALUES('old',?,'b')`, fmt.Sprintf("%x", sha256.Sum256([]byte(payload))))
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	id, err := ledger.NewService(db).SetBudget(ledger.BudgetInput{CategoryID: "c", Currency: "PEN", Month: "2026-03", AmountMinor: "30000"}, "old")
+	if err != nil || id != "b" {
+		t.Fatalf("%s %v", id, err)
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM monthly_budget_versions`); n != 1 {
+		t.Fatal(n)
+	}
+	rows, err := db.Query(`PRAGMA foreign_key_check`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	if rows.Next() {
+		t.Fatal("broken foreign key after upgrade")
 	}
 }

@@ -1,5 +1,31 @@
 # Arquitectura implementada — cuentas físicas y virtuales
 
+## MVP-03.2 · Ciclos manuales y periodos
+
+`PlanningPanel` → `/api/cycles` → `StartCycle` → `recordOnce` / `BEGIN IMMEDIATE`:
+comprueba `previous_id`, proyecta ambas monedas, abre ciclo y guarda cierres de
+fondos de gasto como `virtual_operations` enlazadas mediante `cycle_rollovers`.
+No genera income ni cambia el patrimonio físico/Sin asignar. La primera apertura
+conserva saldos legacy y establece el corte de política; futuras aperturas
+trasladan el remanente a Sobrante. No hay cierre separado ni scheduler.
+
+0007 añade `budget_cycles`, `cycle_events`, `planning_calendars`,
+`period_budget_versions`, resultados `planning_writes` y `wallet_order`.
+El orden se migra por timestamp/ID previo y se añade por triggers, fijando
+secuencia persistida para hechos virtuales de la misma fecha. La proyección
+legacy conserva su orden/rollovers hasta el primer ciclo; después aplica solo
+los cierres explícitos. Backdating no puede reescribir un cierre ejecutado.
+El cierre diario físico sigue siendo el checkpoint de solvencia.
+
+`RecordMovement` guarda la atribución en la misma transacción. El campo nuevo
+omitempty conserva replay previo; ni el mes de registro ni una apertura posterior
+reasignan eventos. `PeriodBudgets` agrega legs por ciclo y fecha efectiva con
+`big.Int`. Los controles ciclo/semanal/weekend comparten eventos, no suman sus
+consumos; `cycle_total_minor` se calcula una sola vez. Calendarios versionados
+y rangos guardados evitan reinterpretar controles al cambiar configuración.
+03.1 conserva su API/reporte por mes calendario. Contrato en
+[MVP-03](specs/budget-liquidity.md); justificación en ADR-0002.
+
 ## MVP-03.1 · Categorías y límites mensuales
 
 `BudgetPanel` → `/api/categories`, `/api/budgets` → `CreateCategory`,

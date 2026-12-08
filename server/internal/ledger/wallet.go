@@ -232,8 +232,7 @@ func (s *Service) Wallet(currency money.Currency) (Wallet, error) {
 	return w, err
 }
 
-// Replay immutable facts at daily closes. The calendar boundary is an implicit
-// virtual transfer, including months when the local application was offline.
+// Replay daily closes. Calendar rolls apply only up to the first manual cycle.
 func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, error) {
 	w := Wallet{Currency: currency, Funds: []*VirtualAccount{}, History: []Allocation{}}
 	rows, err := tx.Query(`
@@ -266,21 +265,29 @@ func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, e
 		return w, err
 	}
 	rows.Close()
+	var cycleCutoff string
+	if err := tx.QueryRow(`SELECT COALESCE(MIN(start_date),'') FROM budget_cycles`).Scan(&cycleCutoff); err != nil {
+		return w, err
+	}
 	rows, err = tx.Query(`
-		SELECT e.effective_date day,'','','physical' kind,l.amount,e.created_at stamp,l.id id
-		FROM legs l JOIN events e ON e.id=l.event_id WHERE l.currency=?
+		SELECT e.effective_date day,'','','physical' kind,l.amount,o.sequence seq
+		FROM legs l JOIN events e ON e.id=l.event_id JOIN wallet_order o ON o.kind='physical' AND o.item_id=l.id WHERE l.currency=?
 		UNION ALL
 		SELECT effective_date, COALESCE(source,''), COALESCE(destination,''),
-		       CASE WHEN event_id IS NOT NULL THEN 'expense'
+		       CASE WHEN cr.operation_id IS NOT NULL THEN 'cycle_rollover'
+		            WHEN event_id IS NOT NULL THEN 'expense'
 		            WHEN source IS NULL THEN 'contribution'
 		            WHEN destination IS NULL THEN 'release' ELSE 'transfer' END,
-		       amount,v.created_at,v.id
+		       amount,o.sequence
 		FROM virtual_operations v JOIN funds f ON f.id=COALESCE(v.source,v.destination)
+		JOIN wallet_order o ON o.kind='virtual' AND o.item_id=v.id
+		LEFT JOIN cycle_rollovers cr ON cr.operation_id=v.id
 		WHERE f.currency=?
 		UNION ALL
-		SELECT substr(a.occurred_at,1,10),'',a.fund_id,a.kind,a.amount,a.created_at,a.id
+		SELECT substr(a.occurred_at,1,10),'',a.fund_id,a.kind,a.amount,o.sequence
 		FROM allocation_entries a JOIN funds f ON f.id=a.fund_id
-		WHERE f.currency=? ORDER BY day,stamp,id`, currency, currency, currency)
+		JOIN wallet_order o ON o.kind='legacy' AND o.item_id=a.id
+		WHERE f.currency=? ORDER BY day,seq`, currency, currency, currency)
 	if err != nil {
 		return w, err
 	}
@@ -298,6 +305,14 @@ func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, e
 		return nil
 	}
 	roll := func(last, next string) {
+		if cycleCutoff != "" {
+			if last >= cycleCutoff {
+				return
+			}
+			if next > cycleCutoff {
+				next = cycleCutoff
+			}
+		}
 		if last == "" || last[:7] == next[:7] {
 			return
 		}
@@ -315,9 +330,9 @@ func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, e
 	var last string
 	for rows.Next() {
 		var a Allocation
-		var stamp, id string
+		var sequence int64
 		var n int64
-		if err = rows.Scan(&a.Date, &a.Source, &a.Destination, &a.Kind, &n, &stamp, &id); err != nil {
+		if err = rows.Scan(&a.Date, &a.Source, &a.Destination, &a.Kind, &n, &sequence); err != nil {
 			return w, err
 		}
 		if len(a.Date) != 10 {
