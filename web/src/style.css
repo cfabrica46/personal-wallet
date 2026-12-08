@@ -20,6 +20,9 @@ form{margin-top:20px}label{display:flex;flex-direction:column;gap:7px;font-weigh
 .budgets .pair{max-width:34rem}.budgets .pair>*{min-width:0}
 .budgets summary:focus-visible{outline:2px solid #20594a;outline-offset:2px}
 .budgets summary:hover{text-decoration:underline}.budgets h2{text-wrap:balance}
+.plans table{min-width:38rem}.plans td{white-space:nowrap}.plans th:first-child{min-width:10rem}
+.plans .table-scroll:focus-visible{outline:2px solid #20594a;outline-offset:2px}
+.plans li small{display:block}.plans li+li{margin-top:12px}
 @media(max-width:500px){.budgets .pair{grid-template-columns:1fr}}
 .form-field{margin-bottom:18px;scroll-margin-block:24px}
 .form-field>label{display:block;margin:0 0 7px}

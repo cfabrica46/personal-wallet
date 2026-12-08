@@ -57,7 +57,9 @@ Excepción ya concretada: **03.1** tiene contrato aprobado e implementación de
 categorías de gasto y presupuestos mensuales; aceptación manual pendiente.
 **03.2** incorpora por aprobación posterior ciclos manuales, cierre de fondos
 al iniciar otro ciclo y controles semanales/weekend coexistentes; ver contrato
-y evidencia en la spec y STATUS.
+y evidencia en la spec y STATUS; aceptado por el owner el 2026-12-08.
+**03.3** añade planes versionados, pagos parciales y vínculo único a gastos
+existentes; esperados sin cobro. Implementado, aceptación manual pendiente.
 No equivale a MVP-03 completo.
 
 ## Aceptación y delegación

@@ -1,7 +1,8 @@
 # MVP-03 · Presupuestos y liquidez
 
-Estado: 03.1 y 03.2 aprobados e implementados, 2026-12-08.
-Aceptación manual pendiente. 03.3–03.4 siguen como base de desarrollo. La aprobación del
+Estado: 03.1–03.3 aprobados e implementados, 2026-12-08.
+03.2 aceptado por el owner; aceptación manual de 03.1/03.3 pendiente.
+03.4 sigue como base de desarrollo. La aprobación del
 plan no resuelve las decisiones pendientes enumeradas aquí. Modalidad B.
 Fuentes: [dominio](domain.md), [MVP](mvp.md),
 [Tracker](financial-tracker.md) y [hoja de ruta](../IMPLEMENTATION_ROADMAP.md).
@@ -35,8 +36,8 @@ No completar implícitamente todo el backlog de MVP-01.
 | Tramo | Propuesta o alternativas pendientes | Condición de salida |
 |---|---|---|
 | 03.1 | Aprobado: categoría opcional, límite explícito por mes/moneda sin repetición, versiones de límite, renombrado y archivo sin borrar historia, exceso con aviso. | Contrato abajo; implementación y validación en STATUS. Aceptación manual pendiente. |
-| 03.2 | Aprobado: ciclo manual, cierre de fondos al abrir el siguiente, atribución inmutable, controles de ciclo/semana/weekend coexistentes y calendario versionado. | Implementado y verificado automáticamente; aceptación owner pendiente. Evidencia en STATUS. |
-| 03.3 | Cobros/pagos parciales, vinculación de eventos existentes, modificación/cancelación tras ejecución parcial y referencias archivadas. | Estados y transiciones compartidos con MVP-04; ningún plan ejecutado dos veces. |
+| 03.2 | Aprobado: ciclo manual, cierre de fondos al abrir el siguiente, atribución inmutable, controles de ciclo/semana/weekend coexistentes y calendario versionado. | Implementado y aceptado por el owner. Evidencia en STATUS. |
+| 03.3 | Aprobado: pagos parciales, gasto completo para un compromiso, modificaciones auditables y cancelación del remanente. Esperados sin cobro en este tramo. | Implementado; aceptación owner pendiente. Cobro se resolverá en 04.1 sobre el mismo plan. |
 | 03.4 | Interacción de cuentas `liquid/reserved` con propósitos globales, asignación de cobertura entre compromisos competidores, horizonte inclusivo/exclusivo, vencidos y esperados atrasados o parciales. | Fórmula con desglose validada con dinero en cuentas mixtas y reservas insuficientes. |
 
 La fórmula provisional de dominio §6 **no es contrato ejecutable**. Tampoco
@@ -46,7 +47,8 @@ No confundir una simulación de capacidad con garantía de solvencia futura.
 ## Aceptación propuesta y trazabilidad
 
 U = dominio; I = SQLite/API; E = navegador real; M = owner con datos sintéticos.
-Son obligaciones futuras, no evidencia de pruebas realizadas.
+Son criterios de aceptación; la evidencia ejecutada de 03.1–03.3 se detalla
+abajo. Los casos restantes siguen siendo obligaciones futuras.
 
 | ID / invariantes | Escenario y resultado exigido | Verificación prevista |
 |---|---|---|
@@ -60,6 +62,58 @@ Son obligaciones futuras, no evidencia de pruebas realizadas.
 | BL-08 · I4/I9 | Cero/importe inválido, moneda incompatible, referencia inválida, conflicto de key o fallo intermedio: error explícito sin ejecución parcial. Concurrencia y restart/retry no duplican gasto. | U/I/E |
 
 ## Contrato técnico a cerrar
+
+### 03.3 · Contrato aprobado, 2026-12-08
+
+Owner aprobó parciales, un gasto completo para un solo compromiso (sin dividir),
+rechazo de sobrepago, cambios auditables y cancelación solo del remanente.
+Modalidad B, C3/U2/R3. Aprendizaje: plan → ejecución única → pendiente derivado.
+
+- Planes de tipo `commitment` o `expected_income`, moneda PEN/USD inmutable,
+  descripción, importe positivo int64 y fecha prevista date-only (pasada o futura).
+  Compromiso admite categoría/fondo opcionales; esperado admite cuenta prevista
+  opcional de igual moneda. Referencias son instrucciones explícitas: si se
+  indican en un compromiso, el gasto debe coincidir; omitirlas no restringe
+  categoría/fondo. El vencimiento no restringe la fecha real del pago.
+- Estados: pendiente, parcial, completado y cancelado. Ejecutado es suma exacta
+  de vínculos; pendiente = importe − ejecutado mientras siga abierto. Al cancelar,
+  pendiente cero y cancelado = importe − ejecutado. No se borran hechos.
+- Edición abierta añade versión de descripción/importe/fecha/referencias; nunca
+  reduce el total por debajo de lo ejecutado. Total igual a ejecutado completa
+  el plan. No se edita ni reabre un plan completado/cancelado en este tramo.
+  Cada pago también avanza la versión; edición/cancelación/pago requieren la
+  versión observada y rechazan cambios concurrentes con 409 `stale_plan`.
+- Pagar registra un gasto nuevo o vincula un gasto existente completo y no usado,
+  por importe no superior al pendiente, misma moneda y referencias indicadas.
+  Vincular no modifica el evento, su categoría/fondo/ciclo ni los saldos.
+  Registrar aplica todas las validaciones físicas/virtuales y atribución de 03.2.
+  Referencias archivadas se conservan al leer/cancelar; nuevas selecciones y
+  ejecuciones exigen referencias activas. Retry confirmado precede esa validación.
+- Ingresos esperados solo se crean/editan/consultan/cancelan aquí. Su cobro,
+  parciales de cobro, sobrecobros y reparto son MVP-04.1; se reutilizará el mismo
+  objeto e historial. No automatismos ni cambios de ciclo al crear planes.
+- REST: `GET /api/plans` devuelve planes, versiones y pagos; `POST /api/plans`
+  recibe `{kind,currency,description,amount_minor,date,category_id,fund_id,account_id}`.
+  `POST /api/plans/{id}` recibe esos datos + `version_id` (kind/moneda inmutables);
+  `/cancel` recibe `{version_id}`; `/payments` recibe `{version_id,event_id}` para
+  vincular o `{version_id,account_id,movement}` para registrar un gasto.
+  No mezclar ambos modos. Mutaciones con Idempotency-Key y resultado `{id}`
+  durable (id del plan al crear, id de revisión en las demás).
+- 400 JSON/key; 404 plan ausente; 409 versión obsoleta, plan cerrado o gasto ya
+  usado; 422 importe/fecha/referencia incompatibles, sobrepago o modo inválido;
+  503 ocupado. Rechazo/fallo intermedio no deja evento, vínculo ni revisión.
+- Migración nueva sobre 0007, sin editar migraciones previas. Tablas de planes
+  versionados y vínculos append-only; tablas legacy `commitments`/
+  `expected_incomes` se preservan sin reinterpretarlas como planes aprobados.
+  Sin cambios a stack/dos libros ni dependencias nuevas.
+
+Aceptación BL-05/08 ampliada: 100 PEN → pago 40 → pendiente 60; vincular gasto
+existente no vuelve a descontarlo; cancelar conserva 40 ejecutados/60 cancelados.
+Probar pago final, edición menor a ejecutado, USD incompatible, referencias
+archivadas, doble vínculo con distintas keys, concurrencia, rollback, retry tras
+reapertura y upgrade conservando resultados anteriores. E2E real incluye ambos
+modos de arranque/aliases, respuesta perdida/reload y POST confirmado + GET fallido.
+Liquidez 03.4, cobro 04.1, recurrencia, deshacer vínculos y correcciones excluidos.
 
 ### 03.2 · Contrato aprobado y plan de implementación, 2026-12-08
 
@@ -205,6 +259,27 @@ export/restore ni verifica todavía recuperación por backup.
 
 ## Validación y aprendizaje
 
+### Evidencia 03.3 · 2026-12-08
+
+- BL-05/08: `ledger/plans_test.go` verifica parciales, cancelación del remanente,
+  cierre mediante pago/edición, vínculo sin segundo descuento, límites int64,
+  versiones obsoletas, moneda/referencias, solvencia y atribución de ciclo.
+  Incluye rollback inducido tras evento/revisión, competencia sobre un plan
+  y por el mismo evento entre planes, reopen/retry y conflicto de payload.
+- `httpapi/plans_test.go`: JSON/key, rutas y rechazo de orígenes sin eventos.
+  `sqlite/db_test.go`: upgrade desde 0007 conserva replay/ciclo y tablas legacy,
+  sin reinterpretar sus planes, y comprueba foreign keys.
+- `web/tests/e2e/plans.spec.ts`: respuesta perdida al crear/pagar, reload/retry,
+  POST confirmado + fallo GET sin repetir escritura, rechazo con campos/foco
+  restaurados tras un envío que no llegó al servidor, incompatibilidad y archivo.
+  `plans-flow.ts` / `origins.spec.ts`: registrar/vincular/cancelar y esperado USD
+  en compilado/Vite × IP/localhost. Capturas móvil/desktop inspeccionadas.
+- Go race/build/vet/mod verify, formato y npm test/build PASS. Suite completa
+  final **21/21 Chromium PASS**. Sin garantía WCAG completa, otros navegadores,
+  gran volumen ni backup/restore. [Checklist manual](../../README.md#validación-de-mvp-033-datos-ficticios--aceptación-pendiente)
+  listo; aceptación owner de 03.3 pendiente. BL-06/07 y cobro de esperados no
+  implementados. Diagnóstico y recorrido UI→API→transacción en STATUS.
+
 ### Evidencia 03.2 · 2026-12-08
 
 - BL-03/08 y PW-06: `server/internal/ledger/cycles_test.go` cubre gasto abril
@@ -223,8 +298,9 @@ export/restore ni verifica todavía recuperación por backup.
 - `go test -race -count=1 ./...`, build/vet/mod verify, npm test/build:
   PASS. `npm run test:e2e`: **18/18 Chromium PASS**; screenshots móvil/desktop
   inspeccionados. No cobertura WCAG completa, Safari/Firefox ni backup/restore.
-  [Manual owner](../../README.md#validación-de-mvp-032-datos-ficticios--aceptación-pendiente)
-  pendiente. BL-04–07 siguen diferidos, no 03.3/03.4.
+  [Manual owner](../../README.md#validación-de-mvp-032-datos-ficticios--aceptada)
+  aceptado el 2026-12-08. Este checkpoint no incluía 03.3/03.4; la evidencia
+  posterior de 03.3 se registra por separado arriba. BL-04/06/07 siguen diferidos.
 
 ### Evidencia 03.1 · 2026-12-08
 

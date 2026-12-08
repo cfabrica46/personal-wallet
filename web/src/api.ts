@@ -15,6 +15,15 @@ export type BudgetReport = { currency: string; month: string; rows: {
 }[] }
 export type Fund = { id: string; name: string; purpose: string; group: string; balance_minor: string; target_minor: string; milestone_minor: string }
 export type Wallet = { currency: string; physical_minor: string; unassigned_minor: string; funds: Fund[]; history: { date: string; source: string; destination: string; kind: string; amount_minor: string }[] }
+export type PlanInput = {
+  kind: string; currency: string; description: string; amount_minor: string; date: string
+  category_id: string; fund_id: string; account_id: string
+}
+export type Plan = PlanInput & {
+  id: string; version_id: string; status: string; executed_minor: string; remaining_minor: string; cancelled_minor: string
+  versions: (PlanInput & { id: string; action: string; created_at: string; cancelled: boolean })[]
+  payments: { event_id: string; amount_minor: string; account_id: string; effective_date: string; created_at: string }[]
+}
 export type AccountInput = {
   name: string; currency: string; kind: string; liquidity: string
   opening: { amount_minor: string; effective_date: string }

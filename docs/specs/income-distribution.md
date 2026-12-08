@@ -1,6 +1,7 @@
 # MVP-04 · Cobros y distribución de ingresos
 
 Estado: base de desarrollo, 2026-12-08. No implementado. Modalidad B.
+03.3 ya implementa planes `expected_income` versionados; no su cobro.
 Fuentes: [dominio §5](domain.md), [MVP-03](budget-liquidity.md),
 [billetera](patrimonial-wallet.md) y [hoja de ruta](../IMPLEMENTATION_ROADMAP.md).
 El algoritmo de dominio §5 sigue provisional; no programarlo como aprobado.
@@ -32,7 +33,7 @@ cotizaciones, transferencias bancarias ni reglas entre monedas.
 
 | Tema | Alternativas y ejemplo discriminante |
 |---|---|
-| Parciales y extraordinarios | Esperado 100, cobro 40: si se permiten parciales, queda 60 pendiente. Resolver fecha del remanente, sobrecobro, cancelación del resto y cobro no esperado. Definir si puede vincularse un ingreso ya registrado sin crearlo de nuevo. |
+| Parciales y extraordinarios | 03.3 aprobó el modelo de parciales y cancelación del remanente sin borrar ejecución; los pagos de compromisos ya lo usan. Para cobrar esperado 100 → 40 → pendiente 60, concretar fecha del remanente, sobrecobro, cobro no esperado y vinculación de ingreso existente en 04.1. No implementar cobro por inferencia desde 03.3. |
 | Base porcentual | De 100, fijo 20 y dos reglas del 50 %: base común del remanente = 20/40/40; base sucesiva = 20/40/20 y 20 sin asignar. Elegir una, no mezclar interpretaciones. |
 | Prioridad e insuficiencia | Orden entre fijos/porcentajes, empates, suma de porcentajes superior al 100 %, fijo parcialmente financiado o rechazo. El esquema previo no decide estas políticas. |
 | Vigencia | Inclusividad de extremos, versiones retroactivas, reglas coincidentes y cómo mostrar propuesta histórica frente a reparto ya ejecutado. Lo ejecutado nunca se recalcula. |
@@ -60,9 +61,11 @@ preview y confirmación idempotente. Definir rutas, payload normalizado y errore
 por tramo antes de código. El token/snapshot de preview debe permitir comprobar
 que se confirma el mismo resultado sin confundirse con la clave de retry.
 
-Reutilizar `RecordMovement`, `recordOnce` y operaciones virtuales; ningún
-segundo ledger de ingresos. Evolucionar tablas mediante nuevas migraciones:
-el vínculo único actual en `expected_incomes` no representa varios cobros.
+Reutilizar `RecordMovement` / `recordMovementTx`, `recordOnce` y operaciones
+virtuales; ningún segundo ledger de ingresos. Evolucionar `plans`,
+`plan_versions` y sus vínculos de 03.3 mediante nuevas migraciones. La tabla
+legacy `expected_incomes` se conserva pero no es el objeto expuesto actualmente;
+su vínculo único no representa varios cobros.
 Revisar la unicidad por ingreso de `distributions` al acordar reparto parcial.
 No elegir política de producto por conveniencia del esquema.
 

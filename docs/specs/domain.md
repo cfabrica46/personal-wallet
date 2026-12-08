@@ -69,6 +69,17 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 - Pending before this feature: common vs successive percentage base, excess percentages, priority ties, rule limits, extraordinary/partial income, effective-range boundaries, stale preview and reversal of distributed income. The earlier algorithm above does not settle these ambiguities.
 
 ## 6. Budgets and liquidity — feature details provisional
+- **03.3 approved, 2026-12-08:** commitments and expected-income plans never
+  reserve money or affect balances. Open plans have auditable revisions;
+  currency/type are immutable. Commitment payments may be partial and link a
+  whole expense to exactly one commitment, or create and link it atomically.
+  Linking an existing expense never changes financial history or balances.
+  Payments cannot exceed the remaining obligation; changing the total cannot
+  reduce it below execution. Each mutation checks the observed revision.
+  Cancelling closes only the remainder and preserves executed payments.
+  Completed/cancelled plans cannot reopen in this increment. Expected-income
+  collection remains MVP-04.1 on the same plan identity. See the
+  [03.3 contract](budget-liquidity.md#033--contrato-aprobado-2026-12-08).
 - **03.1 approved, 2026-12-08:** monthly budgets are explicit per category,
   currency and calendar month, without automatic recurrence. Limit changes append
   inspectable versions; the latest version applies to the selected month only.

@@ -30,77 +30,83 @@ func (s *Service) RecordMovement(accountID string, in MovementInput, key string)
 		MovementInput
 	}{accountID, in}
 	result, err := s.recordOnce(key, payload, func(tx *sql.Tx, result *writeResult) error {
-		if in.Kind != "income" && in.Kind != "expense" {
-			return problem(422, "invalid_kind", "kind", "Selecciona ingreso o gasto.")
-		}
-		units, err := strconv.ParseInt(in.AmountMinor, 10, 64)
-		if err != nil || units <= 0 || !minorPattern.MatchString(in.AmountMinor) {
-			return problem(422, "invalid_amount", "amount_minor", "Usa un importe positivo en unidades menores, sin signo ni ceros iniciales.")
-		}
-		account, err := getAccount(tx, accountID)
-		if e, ok := err.(*Error); ok && e.Code == CodeNotFound {
-			return problem(404, "account_not_found", "", "Cuenta no encontrada.")
-		}
-		if err != nil {
-			return err
-		}
-		if account.Archived {
-			return problem(422, "account_archived", "", "La cuenta está archivada.")
-		}
-		if !money.Supported(in.Currency) || account.Currency != in.Currency {
-			return problem(422, "currency_mismatch", "currency", "La moneda debe coincidir con la cuenta.")
-		}
-		now := s.Now()
-		if err := validateMovementDate(tx, accountID, in.EffectiveDate, now); err != nil {
-			return err
-		}
-		if in.Kind == "expense" {
-			units = -units // strictly positive int64 magnitude
-		}
-		if in.CategoryID != "" {
-			if in.Kind != "expense" {
-				return problem(422, "category_kind_mismatch", "category_id", "En este recorrido solo se categorizan gastos.")
-			}
-			if err := validateExpenseCategory(tx, in.CategoryID); err != nil {
-				return err
-			}
-		}
-		result.accountID, result.eventID = accountID, NewID("evt")
-		_, err = tx.Exec(`INSERT INTO events(id,kind,occurred_at,created_at,idempotency_key,effective_date,category_id) VALUES(?,?,?,?,?,?,NULLIF(?,''))`,
-			result.eventID, in.Kind, in.EffectiveDate, now.UTC().Format(time.RFC3339Nano), key, in.EffectiveDate, in.CategoryID)
-		if err != nil {
-			return err
-		}
-		if err = attributeCycle(tx, result.eventID, in.CycleID, in.EffectiveDate); err != nil {
-			return err
-		}
-		_, err = tx.Exec(`INSERT INTO legs(id,event_id,account_id,amount,currency,role) VALUES(?,?,?,?,?,'main')`,
-			NewID("leg"), result.eventID, accountID, units, in.Currency)
-		if err != nil {
-			return err
-		}
-		if err = checkDailyCloses(tx, account); err != nil {
-			return err
-		}
-		if in.FundID != "" {
-			if in.Kind != "expense" {
-				return problem(422, "invalid_source", "", "Solo un gasto puede consumir una cuenta virtual.")
-			}
-			if err = validateFund(tx, in.FundID, in.Currency); err != nil {
-				return err
-			}
-			if err = s.virtualEntry(tx, NewID("op"), AllocationInput{Source: in.FundID, Date: in.EffectiveDate}, -units, result.eventID); err != nil {
-				return err
-			}
-		}
-		today, err := walletToday(tx, now)
-		if err != nil {
-			return err
-		}
-		_, err = projectWallet(tx, in.Currency, today)
-		return err
+		return s.recordMovementTx(tx, accountID, in, key, result)
 	})
 	return RecordedMovement{result.eventID}, err
+}
+
+// Shared transaction body: planned payments and ordinary movements use the same
+// financial checks, without nested transactions or a second idempotency record.
+func (s *Service) recordMovementTx(tx *sql.Tx, accountID string, in MovementInput, key string, result *writeResult) error {
+	if in.Kind != "income" && in.Kind != "expense" {
+		return problem(422, "invalid_kind", "kind", "Selecciona ingreso o gasto.")
+	}
+	units, err := strconv.ParseInt(in.AmountMinor, 10, 64)
+	if err != nil || units <= 0 || !minorPattern.MatchString(in.AmountMinor) {
+		return problem(422, "invalid_amount", "amount_minor", "Usa un importe positivo en unidades menores, sin signo ni ceros iniciales.")
+	}
+	account, err := getAccount(tx, accountID)
+	if e, ok := err.(*Error); ok && e.Code == CodeNotFound {
+		return problem(404, "account_not_found", "", "Cuenta no encontrada.")
+	}
+	if err != nil {
+		return err
+	}
+	if account.Archived {
+		return problem(422, "account_archived", "", "La cuenta está archivada.")
+	}
+	if !money.Supported(in.Currency) || account.Currency != in.Currency {
+		return problem(422, "currency_mismatch", "currency", "La moneda debe coincidir con la cuenta.")
+	}
+	now := s.Now()
+	if err := validateMovementDate(tx, accountID, in.EffectiveDate, now); err != nil {
+		return err
+	}
+	if in.Kind == "expense" {
+		units = -units // strictly positive int64 magnitude
+	}
+	if in.CategoryID != "" {
+		if in.Kind != "expense" {
+			return problem(422, "category_kind_mismatch", "category_id", "En este recorrido solo se categorizan gastos.")
+		}
+		if err := validateExpenseCategory(tx, in.CategoryID); err != nil {
+			return err
+		}
+	}
+	result.accountID, result.eventID = accountID, NewID("evt")
+	_, err = tx.Exec(`INSERT INTO events(id,kind,occurred_at,created_at,idempotency_key,effective_date,category_id) VALUES(?,?,?,?,?,?,NULLIF(?,''))`,
+		result.eventID, in.Kind, in.EffectiveDate, now.UTC().Format(time.RFC3339Nano), key, in.EffectiveDate, in.CategoryID)
+	if err != nil {
+		return err
+	}
+	if err = attributeCycle(tx, result.eventID, in.CycleID, in.EffectiveDate); err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT INTO legs(id,event_id,account_id,amount,currency,role) VALUES(?,?,?,?,?,'main')`,
+		NewID("leg"), result.eventID, accountID, units, in.Currency)
+	if err != nil {
+		return err
+	}
+	if err = checkDailyCloses(tx, account); err != nil {
+		return err
+	}
+	if in.FundID != "" {
+		if in.Kind != "expense" {
+			return problem(422, "invalid_source", "", "Solo un gasto puede consumir una cuenta virtual.")
+		}
+		if err = validateFund(tx, in.FundID, in.Currency); err != nil {
+			return err
+		}
+		if err = s.virtualEntry(tx, NewID("op"), AllocationInput{Source: in.FundID, Date: in.EffectiveDate}, -units, result.eventID); err != nil {
+			return err
+		}
+	}
+	today, err := walletToday(tx, now)
+	if err != nil {
+		return err
+	}
+	_, err = projectWallet(tx, in.Currency, today)
+	return err
 }
 
 func validateMovementDate(tx *sql.Tx, accountID, date string, now time.Time) error {

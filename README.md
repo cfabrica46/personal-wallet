@@ -8,7 +8,9 @@ dinero en cuentas virtuales por moneda.
 
 **Solo evaluación con datos sintéticos.** MVP-03.1 añade categorías de gasto y
 presupuestos mensuales explícitos; 03.2 añade ciclos manuales y controles
-semanales/fin de semana. Iniciar otro ciclo cierra los fondos de gasto a
+semanales/fin de semana. MVP-03.3 añade compromisos/esperados versionados,
+pagos parciales y vínculo a gastos existentes sin duplicarlos.
+Iniciar otro ciclo cierra los fondos de gasto a
 Sobrante; un ingreso o cambio de mes no lo hace tras activar ciclos.
 No hay todavía transferencias físicas,
 conversiones, correcciones, archivo de cuentas, dashboard completo ni backup/restore.
@@ -94,7 +96,97 @@ Audits sin hallazgos no prueban seguridad completa.
 
 ## Validación manual: ingresos y gastos — pendiente
 
-### Validación de MVP-03.2 (datos ficticios) — aceptación pendiente
+### Validación de MVP-03.3 (datos ficticios) — aceptación pendiente
+
+**Nuevo:** crear/consultar/editar compromisos e ingresos esperados PEN/USD;
+historial de revisiones, pagos parciales, registro atómico de gasto + vínculo,
+vínculo de un gasto existente completo a un único compromiso y cancelación
+confirmada solo del remanente. No reserva dinero al crear un plan.
+**Correcciones de funciones previas:** ninguna; se comparte el cuerpo de
+validación de movimientos existente, sin cambiar su contrato.
+**También disponible/en regresión:** timezone, aperturas, ingresos/gastos,
+categorías, límites mensuales, ciclos/controles, fondos/aportes/metas, historial
+y retry. 03.2 fue aceptado por el owner; no implica aceptación de otros tramos.
+
+Desde la raíz, construir:
+
+```sh
+cd web
+npm ci
+npm run build
+```
+
+En otra terminal desde la raíz:
+
+```sh
+cd server
+go run ./cmd/wallet -db synthetic-plans-03.db
+```
+
+Abrir **http://127.0.0.1:8787** o **http://localhost:8787**.
+Para Vite, detener ese backend y arrancar desde `server/`
+`go run ./cmd/wallet -db synthetic-plans-03.db -dev`; en otra terminal desde
+`web/`, `npm run dev`. Abrir **http://127.0.0.1:5173** o
+**http://localhost:5173**. No usar datos reales ni dos backends sobre esta base.
+
+En base sintética nueva, usar **hoy mostrado por la aplicación**:
+
+1. Confirmar `Etc/UTC`; crear Caja planes demo PEN con apertura `1000`, hoy.
+   Patrimonio/saldo/Sin asignar S/ 1.000.
+2. En **Compromisos e ingresos esperados → Crear plan**, crear compromiso
+   Servicio demo, PEN, total `100`, fecha prevista hoy. Dejar categoría/fondo
+   sin restricción. Esperado: pendiente S/ 100, ejecutado cero; saldo S/ 1.000.
+3. En **Pagar o vincular gasto**, modo Registrar gasto nuevo, Caja planes demo,
+   importe `40`, hoy, origen Sin asignar/sin categoría/ciclo Automático.
+   Esperado: un solo gasto, saldo S/ 960, ejecutado S/ 40, pendiente S/ 60, Parcial.
+4. En **Editar plan**, cambiar total a `120` y guardar: pendiente S/ 80,
+   saldo S/ 960 intacto; historial contiene creación, pago y edición.
+5. En el formulario normal de Caja registrar gasto `10`, hoy, Sin asignar y
+   sin categoría. Saldo S/ 950. Volver al plan: modo **Vincular gasto existente**,
+   Caja planes demo y ese gasto de S/ 10; vincular. Saldo sigue S/ 950; siguen
+   existiendo solo dos gastos; ejecutado S/ 50, pendiente S/ 70.
+6. Editar total a `49`: rechazo con foco en el importe y datos conservados;
+   total sigue S/ 120, pendiente S/ 70, sin movimientos nuevos.
+7. **Cancelar remanente → Conservar plan** no modifica nada. Repetir y confirmar:
+   Cancelado, pendiente cero, cancelado S/ 70, ejecutado S/ 50 y saldo S/ 950.
+   Historial mantiene ambos vínculos y todas las versiones. No se reabre.
+8. En **Plan a gestionar**, elegir Crear un plan nuevo; tipo Ingreso esperado,
+   USD, descripción Cobro demo, total `200`, fecha prevista hoy o futura, sin
+   cuenta prevista. Esperado: US$ 200 pendientes, sin botón de cobro/pago y
+   patrimonio PEN S/ 950 intacto. Editar fecha o cancelar no altera saldos.
+9. Reiniciar backend con la misma base: consultar los planes e historial,
+   seleccionar Caja y comprobar S/ 950 y dos gastos, sin ingresos por el esperado.
+
+Diagnóstico: comparar moneda, versión observada, total/ejecutado/pendiente y
+evento vinculado, no solo saldo. Una referencia explícita de categoría/fondo
+debe coincidir con el gasto; si está archivada, editar el plan para usar una
+activa o quitar la restricción. Vincular nunca recategoriza ni cambia de ciclo.
+Un gasto vinculado ya no aparece como candidato para otro compromiso.
+Dos compras registradas con keys distintas no se reconocen automáticamente
+como el mismo hecho: esta protección cubre retry y reutilización del evento,
+no deduplicación semántica de compras.
+
+Ante envío incierto, mantener pestaña/URL y usar **Reintentar plan pendiente**,
+sin borrar storage/base. Tras éxito + consulta fallida usar
+**Reintentar consulta de planes**, solo GET. Ante `stale_plan`, **Actualizar
+planes** y revisar los valores actuales antes de preparar otra operación.
+Borradores no enviados se pierden al cerrar la pestaña; se advierte al navegar.
+
+**Validación automática ejecutada:** Go race/build/vet/mod verify y formato;
+`npm test` (2), `npm run build`, `npm run test:e2e` (21 Chromium) PASS.
+La suite incluye ambos modos/aliases, crear/vincular/cancelar/esperado USD,
+respuesta perdida en creación y pago con reload/retry, POST confirmado + GET
+fallido, historial, móvil/desktop, rollback/concurrencia y upgrade desde 0007.
+Resultados y límites en [STATUS](docs/STATUS.md).
+**Excluidos:** liquidez 03.4, cobro/reparto MVP-04, recurrencia, dividir un gasto
+entre planes, deshacer vínculos, correcciones, transferencias/conversiones y
+backup/restore. Solo Chromium; no conformidad WCAG completa ni lector de
+pantalla/Safari/Firefox verificados. Aceptación manual de 03.3 pendiente.
+
+### Validación de MVP-03.2 (datos ficticios) — aceptada
+
+Owner confirmó la verificación/aceptación el 2026-12-08. Se conservan los pasos
+como recorrido reproducible y de regresión.
 
 **Nuevo:** abrir ciclo con confirmación, consultar ciclos anteriores,
 atribución inmutable de movimientos, límites de ciclo/semana/fin de semana,
@@ -172,7 +264,7 @@ cubren fechas controladas marzo–abril y diciembre–enero; el navegador usa ho
 verifica mismo día, cierre, controles y retry. Solo Chromium, sin garantía
 WCAG completa ni restauración verificada. Borradores no enviados no se recuperan
 al cerrar la pestaña. Excluidos: 03.3/03.4, conversiones, automatización de
-apertura/reparto, correcciones y export/restore. Aceptación owner pendiente.
+apertura/reparto, correcciones y export/restore. 03.2 aceptado por el owner.
 
 ### Validación de MVP-03.1 (datos ficticios) — aceptación pendiente
 
@@ -378,9 +470,10 @@ No crear otro intento ni borrar la base para resolverlo.
 | `server/internal/ledger/accounts.go` · `CreateAccount`, `ConfigureTimezone`, `Account`, `Events` | Dominio del recorrido y operación transaccional; DTOs monetarios string |
 | `server/internal/ledger/movements.go`, `replay.go` · `RecordMovement`, `checkDailyCloses`, `recordOnce` | Movimientos con validación de cierres; deduplicación transaccional compartida con apertura |
 | `server/internal/ledger/ledger.go` · `InTx`, consultas de saldo | Transacción inmediata y primitivas del ledger |
-| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0007 y constraints |
+| `server/internal/sqlite/db.go`, `migrations/` | Opener, pragmas, migraciones 0001–0008 y constraints |
 | `server/internal/ledger/budgets.go`, `web/src/BudgetPanel.tsx` | Categorías y versiones de límites por mes/moneda; consumo derivado exacto, sin reservas |
 | `server/internal/ledger/{cycles,periods}.go`, `web/src/PlanningPanel.tsx` | Inicio manual, cierre atómico a Sobrante, atribución, calendario y controles coexistentes |
+| `server/internal/ledger/plans.go`, `server/internal/httpapi/plans.go`, `web/src/PlansPanel.tsx` | Planes versionados, parciales, vínculo único y cancelación del remanente; sin cobro ni liquidez |
 | `server/internal/ledger/wallet.go`, `web/src/VirtualWallet.tsx` | Propósitos por moneda; aportes, grupos, metas, cierre mensual y trazabilidad |
 | `server/internal/money/` | Exactitud, formatos y límites; Neg/PercentFloor/Rate tienen políticas pendientes fuera de este recorrido |
 | `web/src/main.tsx` | Composición de pantalla y consultas de cuentas/historial |
@@ -406,7 +499,7 @@ Las respuestas de creación idempotentes son IDs originales, no saldos actuales.
   [presupuestos/liquidez](docs/specs/budget-liquidity.md),
   [distribución](docs/specs/income-distribution.md) y
   [conciliación/recuperación](docs/specs/reconciliation-recovery.md).
-  03.1/03.2 implementados; el resto es documentación de desarrollo, no funcionalidad disponible.
+   03.1–03.3 implementados; el resto es documentación de desarrollo, no funcionalidad disponible.
 - [Playbook](AI_ENGINEERING_PLAYBOOK_V0.1.md), [contexto sanitizado](docs/PRODUCT_CONTEXT.md)
   y [documento maestro](CONTEXTO_MASTERO.md): metodología/intención histórica;
   prevalecen las decisiones aprobadas posteriores.

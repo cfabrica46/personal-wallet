@@ -1,6 +1,101 @@
 # Current status
 
-## Checkpoint actual — MVP-03.2, 2026-12-08
+## Checkpoint actual — MVP-03.3, 2026-12-08
+
+- **Scope aprobado e implementado:** crear/consultar/editar/cancelar planes
+  PEN/USD, compromisos con pagos parciales, gasto nuevo + vínculo atómico,
+  vinculación de gasto existente completo a un único compromiso, rechazo de
+  sobrepago y cancelación solo del remanente. Historia/versiones visibles.
+  Esperados sin cobro. No 03.4, MVP-04, recurrencia, correcciones ni restore.
+  [Contrato](specs/budget-liquidity.md#033--contrato-aprobado-2026-12-08).
+- **Owner:** confirmó haber terminado de verificar 03.2 y autorizó continuar,
+  aprobando la propuesta de reglas 03.3. Se registra 03.2 como aceptado; no
+  se infiere aceptación de 03.1/02. 03.3 espera validación manual.
+- **Modalidad B, C3/U2/R3:** UI/API/migración e historia/dinero. Aprendizaje:
+  distinguir importe planeado, ejecutado, pendiente y cancelado. Total 100,
+  pago 40 → pendiente 60; vincular no vuelve a descontar; cancelar conserva
+  ejecutado 40/cancelado 60. Se mantiene arquitectura y dos libros.
+- **Git:** entrada limpia en `04a0add`; sin staging, commit ni push del agente.
+  Cambios limitados al incremento y documentación/aceptación de 03.2.
+- **Implementación:** `plans.go` añade servicios `CreatePlan`, `UpdatePlan`,
+  `CancelPlan`, `PayPlan` y lectura consistente `Plans`. 0008 añade identidad,
+  revisiones y vínculos append-only; PK `event_id` evita reutilizar el gasto.
+  Cada mutación comprueba versión observada y avanza revisión. Edición nunca
+  reduce total por debajo de ejecutado; estados cerrados no se reabren.
+  Las referencias explícitas de categoría/fondo deben coincidir con el gasto.
+  Referencias archivadas conservan historia/cancelación, no nueva ejecución.
+- **Recorrido de aprendizaje:** `PlansPanel` → `POST /api/plans/{id}/payments`
+  → `PayPlan` → `recordOnce` / `InTx` → `recordMovementTx` (solo gasto nuevo)
+  → fecha/cierre físico/propósito/ciclo → revisión + `plan_payments` → commit
+  → GET. Gasto existente omite creación financiera. Revisar versión observada,
+  evento, moneda y primer cierre rechazado para diagnosticar.
+- **Persistencia/recovery:** se reutiliza `planning_writes` para resultados
+  durables, sin cambiar replay de movimientos antiguos. Tablas legacy
+  `commitments`/`expected_incomes` se preservan sin atribuirles nuevas reglas.
+  Fixture upgrade desde 0007 conserva ciclo/replay y fila legacy. Inventario
+  futuro de export/restore incluye planes, revisiones, vínculos y resultados;
+  reopen/retry no demuestra recuperación por backup.
+- **Pruebas Go ejecutadas:** `go test -race -count=1 ./...` PASS; además
+  build/vet/mod verify PASS y `gofmt -l cmd internal` vacío. Casos BL-05/08:
+  parciales/cierre/cancelación, gasto existente sin segundo descuento, total
+  inferior a ejecutado, límite int64 exacto, moneda, referencias archivadas,
+  solvencia física/fondo y atribución de ciclo conservadas, rollback inducido
+  después de insertar evento/revisión, competencia por mismo plan y mismo
+  evento entre planes, retry tras reapertura y conflicto de payload.
+  HTTP conserva rechazo Host/Origin y añade JSON/key inválidos en todas las
+  rutas nuevas. Upgrade conserva datos y foreign keys.
+- **Web:** `npm test` (2) y `npm run build` PASS. E2E dirigido de planes:
+  **3/3 Chromium PASS**, incluyendo respuesta perdida confirmada y no ejecutada,
+  reload/retry, rechazo posterior con campos recuperados, incompatibilidad
+  atómica y categoría archivada con error visible/foco.
+  Suite completa final `npm run test:e2e`: **21/21 Chromium PASS**, incluyendo
+  compilado/Vite × IP/localhost con pago nuevo, vínculo, cancelación y esperado
+  USD. La prueba heredada mantiene reinicio real; Go prueba reopen/retry del
+  pago. No equivale a aceptación manual ni backup/restore.
+- **Errores/fixes:** TDD inicial rojo por servicios ausentes; primer enlace
+  pasó tras incorporar el servicio. Revisión visual detectó cifras partidas
+  en móvil: tabla con scroll local/foco y cifras nowrap; metadatos del historial
+  separados. Revisión de errores encontró `event_id` sin control visible en
+  pago nuevo y categoría ausente al vincular: ahora error en contexto visible.
+  Se añadieron regresiones y restauración de campos del intento incierto que
+  nunca llegó al servidor y luego se rechaza por archivo/saldo cambiado.
+- **Skills/revisión:** domain-discovery para contrato e invariantes;
+  frontend-design conserva paleta existente (#192e38, #f3f6f5, #fff, #20594a,
+  #973d33), tipografía y composición. La jerarquía es plan → ejecución →
+  historial, con formularios progresivos; sin rediseño ni nuevas fuentes.
+  ui-ux-pro-max: confirmación específica del remanente, feedback/foco y datos
+  conservados. web-design-guidelines: revisión de controles semánticos,
+  errores, navegación con borrador y tabla móvil. Capturas 375px/desktop
+  inspeccionadas; sin overflow de página. Sin dependencias ni búsquedas remotas.
+  Límites: solo Chromium, sin lector de pantalla/WCAG completa/Safari/Firefox;
+  sin virtualización/prueba de gran volumen ni deep links (datos fuera de URL).
+- **DIA:** README añade checklist reproducible y aceptación 03.2; dominio
+  incorpora reglas de planes; spec 03.3 fija contrato/rutas y pruebas;
+  arquitectura describe transacción compartida; roadmap/MVP y base MVP-04
+  alinean el esperado común sin adelantar su cobro. No requiere ADR nuevo:
+  stack, atomicidad y dos libros no cambian.
+- **Owner/manual pendiente:** [checklist 03.3](../README.md#validación-de-mvp-033-datos-ficticios--aceptación-pendiente).
+  Base nueva sintética: 1000 → pago 40 → 960; editar total a 120; gasto 10
+  existente → 950; vincular mantiene 950/ejecutado 50/pendiente 70; cancelar
+  conserva ejecutado 50/cancelado 70. Esperado USD 200 no crea ingreso.
+  No detectar automáticamente dos compras registradas como eventos distintos.
+  Intento incierto conserva key/body en pestaña; confirmado + fallo GET solo
+  consulta. Borrador no enviado no se recupera al cerrar pestaña.
+- **Propuesta de commit, no ejecutada:**
+  `feat: add versioned plans and atomic partial commitment payments`.
+  Incluir `README.md`, `docs/{STATUS,ARCHITECTURE,IMPLEMENTATION_ROADMAP}.md`,
+  `docs/specs/{domain,budget-liquidity,income-distribution,mvp}.md`,
+  `server/internal/httpapi/{api.go,plans.go,plans_test.go}`,
+  `server/internal/ledger/{movements.go,plans.go,plans_test.go}`,
+  `server/internal/sqlite/{db_test.go,migrations/0008_plans.sql}`,
+  `web/src/{api.ts,main.tsx,PlansPanel.tsx,style.css}`,
+  `web/tests/e2e/{origins.spec.ts,plans-flow.ts,plans.spec.ts}`.
+  Excluir bases, builds, sesiones, screenshots/traces y test-results.
+- **Siguiente salida:** recoger observados del owner para aceptación 03.3.
+  Solo después acordar 03.4: liquidez elegible,
+  cobertura compartida, horizonte/vencidos/buffer. No avanzar automáticamente.
+
+## Checkpoint anterior — MVP-03.2, 2026-12-08
 
 - **Alcance aprobado e implementado:** ciclo presupuestario manual,
   cierre implícito del anterior al abrir otro, restante de fondos de gasto
@@ -60,7 +155,7 @@
   lector de pantalla, Safari/Firefox ni recuperación por backup.
 - **DIA:** dominio/PW-06 y ADR-0002 actualizan cierre manual; spec 03.2
   documenta transición legacy, fechas/atribución, rutas/errores y límites.
-  README contiene [checklist manual](../README.md#validación-de-mvp-032-datos-ficticios--aceptación-pendiente)
+  README contiene [checklist manual](../README.md#validación-de-mvp-032-datos-ficticios--aceptada)
   con funciones nuevas/cambiadas/disponibles, comandos/URLs, pasos y resultados.
   Arquitectura, hoja de ruta, MVP y STATUS sincronizados.
 - **Diagnóstico/manual pendiente:** contrastar ciclo del evento con fecha

@@ -6,6 +6,7 @@ import { AccountForm, TimezoneForm } from './forms'
 import { MovementForm } from './MovementForm'
 import { BudgetPanel } from './BudgetPanel'
 import { PlanningPanel } from './PlanningPanel'
+import { PlansPanel } from './PlansPanel'
 import { formatMoney } from './money.mjs'
 import './style.css'
 
@@ -71,8 +72,10 @@ function App() {
         <><VirtualWallet wallets={wallets} today={settings.today || ''} cyclesStarted={planning.cycles.length > 0} refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
         <PlanningPanel planning={planning} categories={categories} today={settings.today || ''} revision={revision}
           refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
-        <BudgetPanel categories={categories} today={settings.today || ''} revision={revision}
-          refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
+         <BudgetPanel categories={categories} today={settings.today || ''} revision={revision}
+           refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
+         <PlansPanel accounts={accounts} wallets={wallets} categories={categories} planning={planning} today={settings.today || ''} revision={revision}
+           refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
         <div className="grid">
           <section className="card" aria-busy={reading}>
             <div className="section-title"><h2>Cuentas físicas</h2><span className="count">{accounts.length}</span></div>

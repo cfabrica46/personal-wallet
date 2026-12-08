@@ -1,5 +1,35 @@
 # Arquitectura implementada — cuentas físicas y virtuales
 
+## MVP-03.3 · Planes versionados y pago único
+
+`PlansPanel` → `/api/plans` → `CreatePlan` / `UpdatePlan` / `CancelPlan` /
+`PayPlan` → `recordOnce` / transacción inmediata. Migración 0008 añade `plans`,
+`plan_versions` y `plan_payments`, con identidad/moneda inmutables, revisiones
+ordenadas por secuencia y vínculos append-only. Se reutiliza `planning_writes`
+para guardar el resultado idempotente; no se cambia el fingerprint de clientes
+previos. Tablas legacy de planes se conservan sin reinterpretación.
+
+`PayPlan` verifica versión observada, estado abierto, referencias activas,
+compatibilidad y pendiente. Al registrar invoca `recordMovementTx`, el mismo
+cuerpo transaccional que usa `RecordMovement`: fecha/cierre físico, propósito
+virtual y atribución de ciclo se conservan. No hay transacción anidada. Evento,
+vínculo, revisión y resultado se confirman juntos. Al vincular un evento existente
+solo se escribe vínculo/revisión; no se vuelve a ejecutar el gasto.
+
+La PK por `event_id` impide aplicar un gasto a dos compromisos, incluso con
+keys distintas. Una revisión cambia con cada pago/edición/cancelación y bloquea
+escrituras sobre un snapshot obsoleto. `Plans` lee revisiones y vínculos en una
+instantánea; ejecutado/pendiente/cancelado son derivados exactos, acotados al
+total int64 de cada plan. No se agregan monedas ni se calcula liquidez.
+El esperado usa la misma identidad versionada que recibirá cobros en 04.1;
+no hay un segundo ledger de ingresos ni endpoint de cobro en 03.3.
+
+La UI guarda path/body/key del intento incierto en la pestaña y congela nuevas
+mutaciones de planes. Confirmado + consulta fallida conserva éxito y reintenta
+solo GET. El borrador retiene la revisión observada, no se actualiza silenciosamente
+ante un refresh externo. Referencias históricas y eventos vinculados son visibles.
+Sin dependencias, scheduler ni cambios a los dos libros/ADRs.
+
 ## MVP-03.2 · Ciclos manuales y periodos
 
 `PlanningPanel` → `/api/cycles` → `StartCycle` → `recordOnce` / `BEGIN IMMEDIATE`:

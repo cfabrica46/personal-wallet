@@ -55,6 +55,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 // New allows only explicit local hosts/origins. No wildcard CORS or cookies.
 func New(s *ledger.Service, origins []string, staticDir string) http.Handler {
 	mux := http.NewServeMux()
+	registerPlans(mux, s)
 	mux.HandleFunc("GET /api/planning", func(w http.ResponseWriter, r *http.Request) {
 		v, err := s.Planning()
 		if err != nil {

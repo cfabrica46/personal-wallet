@@ -52,6 +52,7 @@ func TestOpenInitializesSchema(t *testing.T) {
 		"allocation_entries", "categories", "budgets", "expected_incomes",
 		"rules", "distributions", "distribution_lines", "commitments",
 		"goals", "reconciliations", "liquidity_buffers", "settings",
+		"plans", "plan_versions", "plan_payments",
 		"schema_migrations",
 	}
 	for _, table := range tables {
@@ -83,8 +84,8 @@ func TestMigrateRepeatedInitialization(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 7 {
-		t.Fatalf("migration count = %d, want 7", n)
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 8 {
+		t.Fatalf("migration count = %d, want 8", n)
 	}
 	if n := scalarInt(t, db, `SELECT week_start FROM settings WHERE id=1`); n != 4 {
 		t.Fatalf("repeated migration overwrote settings: %d", n)
@@ -106,8 +107,8 @@ func TestOpenReopensPersistentDatabase(t *testing.T) {
 	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM categories WHERE id='synthetic-category'`); n != 1 {
 		t.Fatal("synthetic record did not survive close/reopen")
 	}
-	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 7 {
-		t.Fatalf("migration count after reopening = %d, want 7", n)
+	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 8 {
+		t.Fatalf("migration count after reopening = %d, want 8", n)
 	}
 	var journal string
 	if err := reopened.QueryRow(`PRAGMA journal_mode`).Scan(&journal); err != nil || journal != "wal" {
@@ -445,6 +446,57 @@ func TestUpgradeFromSixPreservesMonthlyBudgetReplay(t *testing.T) {
 		t.Fatalf("%s %v", id, err)
 	}
 	if n := scalarInt(t, db, `SELECT COUNT(*) FROM monthly_budget_versions`); n != 1 {
+		t.Fatal(n)
+	}
+	rows, err := db.Query(`PRAGMA foreign_key_check`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	if rows.Next() {
+		t.Fatal("broken foreign key after upgrade")
+	}
+}
+
+func TestUpgradeFromSevenPreservesPlanningReplayAndLegacyPlans(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	execSQL(t, db, `PRAGMA foreign_keys=ON`)
+	execSQL(t, db, `CREATE TABLE schema_migrations(name TEXT PRIMARY KEY,applied_at TEXT DEFAULT CURRENT_TIMESTAMP)`)
+	for _, name := range []string{"0001_init.sql", "0002_account_opening.sql", "0003_movement_replay.sql", "0004_fund_reservations.sql", "0005_virtual_wallet.sql", "0006_monthly_budgets.sql", "0007_planning_cycles.sql"} {
+		body, err := migrationFS.ReadFile("migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		execSQL(t, db, string(body))
+		execSQL(t, db, `INSERT INTO schema_migrations(name) VALUES(?)`, name)
+	}
+	execSQL(t, db, `UPDATE settings SET timezone='UTC' WHERE id=1`)
+	s := ledger.NewService(db)
+	id, err := s.StartCycle(ledger.CycleInput{Name: "Demo"}, "old-cycle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	execSQL(t, db, `INSERT INTO commitments(id,description,amount,currency,due_date,status,created_at) VALUES('legacy','Legacy demo',100,'PEN','2026-01-01','pending','2026-01-01')`)
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	again, err := s.StartCycle(ledger.CycleInput{Name: "Demo"}, "old-cycle")
+	if err != nil || id != again {
+		t.Fatal(again, err)
+	}
+	plans, err := s.Plans()
+	if err != nil || len(plans) != 0 {
+		t.Fatal(plans, err)
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM commitments WHERE id='legacy'`); n != 1 {
+		t.Fatal(n)
+	}
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM budget_cycles`); n != 1 {
 		t.Fatal(n)
 	}
 	rows, err := db.Query(`PRAGMA foreign_key_check`)

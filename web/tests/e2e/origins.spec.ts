@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { exercisePlanning } from './planning-flow'
+import { exercisePlans } from './plans-flow'
 
 let temporary: string
 let binary: string
@@ -174,6 +175,7 @@ for (const mode of ['static', 'vite'] as const) {
         await expect(budgets.getByRole('row', { name: /Comida categoría demo/ })).toContainText('Sin presupuesto')
         await expect(budgets.getByRole('row', { name: /Comida categoría demo/ })).toContainText('US$ 0.00')
         await exercisePlanning(page)
+        await exercisePlans(page)
       } finally {
         await stop(vite?.child)
         await stop(backend.child)
