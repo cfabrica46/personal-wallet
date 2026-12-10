@@ -90,14 +90,16 @@ func (a Amount) Neg() Amount { return Amount{Units: -a.Units, Currency: a.Curren
 // IsPositive reports Units > 0.
 func (a Amount) IsPositive() bool { return a.Units > 0 }
 
-// PercentFloor returns (a * basisPoints / 10000) rounded toward zero
-// (floor for non-negative amounts), per the documented distribution
-// rounding policy (spec §2).
-func (a Amount) PercentFloor(basisPoints int64) Amount {
+// PercentFloor accepts nonnegative supported money and 0..10000 basis points.
+// Multiplication is exact; the bounded result fits the input's int64 range.
+func (a Amount) PercentFloor(basisPoints int64) (Amount, error) {
+	if !Supported(a.Currency) || a.Units < 0 || basisPoints < 0 || basisPoints > 10000 {
+		return Amount{}, fmt.Errorf("invalid percentage operands")
+	}
 	num := big.NewInt(a.Units)
 	num.Mul(num, big.NewInt(basisPoints))
 	num.Quo(num, big.NewInt(10000))
-	return Amount{Units: num.Int64(), Currency: a.Currency}
+	return Amount{Units: num.Int64(), Currency: a.Currency}, nil
 }
 
 // Format renders the amount with thousands separators and the currency's

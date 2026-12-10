@@ -8,6 +8,7 @@ import { createServer } from 'node:net'
 import { exercisePlanning } from './planning-flow'
 import { exercisePlans } from './plans-flow'
 import { exerciseLiquidity } from './liquidity-flow'
+import { exerciseTransfers } from './transfers-flow'
 
 let temporary: string
 let binary: string
@@ -57,7 +58,7 @@ for (const mode of ['static', 'vite'] as const) {
       const devPort = mode === 'vite' ? await freePort() : 0
       const args = ['-db', join(temporary, `${mode}-${hostname}.db`), '-addr', '127.0.0.1:0', '-static', resolve('dist')]
       if (mode === 'vite') args.push('-dev', '-dev-port', String(devPort))
-      const backend = start(binary, args)
+      let backend = start(binary, args)
       let vite: ReturnType<typeof start> | undefined
       try {
         const backendURL = await backend.ready
@@ -178,6 +179,21 @@ for (const mode of ['static', 'vite'] as const) {
         await exercisePlanning(page)
         await exercisePlans(page)
         await exerciseLiquidity(page)
+        const transfer = await exerciseTransfers(page)
+        // Real restart on the original bound port keeps Vite's proxy target valid.
+        const restartArgs = args.map(a => a === '127.0.0.1:0' ? new URL(backendURL).host : a)
+        await stop(backend.child)
+        backend = start(binary, restartArgs)
+        await backend.ready
+        await page.reload()
+        await page.getByRole('button', { name: /Origen traslado demo/ }).click()
+        await expect(page.locator('.balance')).toHaveText('S/ 700.00')
+        const replay = await page.evaluate(async ({ body, key }) => {
+          const r = await fetch('/api/transfers', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })
+          return { status: r.status, body: await r.json() }
+        }, transfer)
+        expect(replay).toEqual({ status: 201, body: transfer.receipt })
+        await expect(page.locator('#account-detail tbody tr')).toHaveCount(2)
       } finally {
         await stop(vite?.child)
         await stop(backend.child)

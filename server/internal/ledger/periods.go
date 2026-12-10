@@ -260,7 +260,7 @@ func (s *Service) PeriodBudgets(q PeriodQuery) (PeriodReport, error) {
 		for i, r := range out.Rows {
 			indices[r.CategoryID] = i
 		}
-		rows, err = tx.Query(`SELECT COALESCE(e.category_id,''),e.effective_date,l.amount FROM cycle_events ce JOIN events e ON e.id=ce.event_id JOIN legs l ON l.event_id=e.id WHERE ce.cycle_id=? AND e.kind='expense' AND l.currency=?`, p.CycleID, p.Currency)
+		rows, err = tx.Query(`SELECT COALESCE(e.category_id,''),e.effective_date,e.amount FROM cycle_events ce JOIN financial_effects e ON e.event_id=ce.event_id WHERE ce.cycle_id=? AND e.original_kind='expense' AND e.currency=?`, p.CycleID, p.Currency)
 		if err != nil {
 			return err
 		}

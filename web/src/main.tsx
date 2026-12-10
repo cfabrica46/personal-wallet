@@ -8,10 +8,11 @@ import { BudgetPanel } from './BudgetPanel'
 import { PlanningPanel } from './PlanningPanel'
 import { PlansPanel } from './PlansPanel'
 import { LiquidityPanel } from './LiquidityPanel'
+import { TransferPanel } from './TransferPanel'
 import { formatMoney } from './money.mjs'
 import './style.css'
 
-const eventNames: Record<string, string> = { opening: 'Saldo inicial', income: 'Ingreso', expense: 'Gasto' }
+const eventNames: Record<string, string> = { opening: 'Saldo inicial', income: 'Ingreso', expense: 'Gasto', transfer: 'Transferencia' }
 
 function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -66,7 +67,7 @@ function App() {
         <div><p className="eyebrow">FINANCIAL TRACKER / 01</p><h1>Tu dinero, con claridad.</h1><p className="muted">Cuentas reales. Saldos registrados. Historia que puedes explicar.</p></div>
         {settings?.timezone && <span className="timezone">{settings.timezone}<br /><small>{settings.today}</small></span>}
       </div>
-      <aside className="notice">Demo local. Usa solo datos ficticios. Puedes registrar ingresos y gastos; las correcciones y la recuperación de backups siguen pendientes.</aside>
+      <aside className="notice">Demo local. Usa solo datos ficticios. Puedes registrar ingresos, gastos y transferencias; las correcciones y la recuperación de backups siguen pendientes.</aside>
       {loadError && <div role="alert" className="message error">{loadError}<button type="button" onClick={initialLoad}>Reintentar carga</button></div>}
       {loading ? <p role="status">Cargando cuentas…</p> : !settings ? <p>No se pudo conectar con la aplicación local.</p> : !settings.timezone ?
         <TimezoneForm onConfigured={s => {setSettings(s); void selectAccount()}} /> :
@@ -78,6 +79,7 @@ function App() {
           <PlansPanel accounts={accounts} wallets={wallets} categories={categories} planning={planning} today={settings.today || ''} revision={revision}
             refresh={() => refresh(selected?.id)} locked={locked} onBusy={setWalletBusy} />
           <LiquidityPanel revision={revision} locked={locked} onBusy={setWalletBusy} />
+          <TransferPanel accounts={accounts} today={settings.today || ''} locked={locked} onBusy={setWalletBusy} refresh={() => refresh(selected?.id)} />
         <div className="grid">
           <section className="card" aria-busy={reading}>
             <div className="section-title"><h2>Cuentas físicas</h2><span className="count">{accounts.length}</span></div>
@@ -92,7 +94,7 @@ function App() {
               <p className="balance">{formatMoney(selected.balance_minor, selected.currency)}</p><h3>Historial</h3>
               <p className="muted">La apertura establece el saldo; no es un ingreso.</p>
               <div className="table-scroll"><table><thead><tr><th scope="col">Evento</th><th scope="col">Fecha efectiva</th><th scope="col">Importe</th></tr></thead>
-                  <tbody>{events.map(event => <tr key={event.id}><td>{eventNames[event.kind] ?? event.kind}{event.kind === 'expense' && <small>{event.category_name || 'Sin categoría'}</small>}{event.cycle_name && <small>Ciclo: {event.cycle_name}</small>}<small>Registrado: {event.created_at}</small></td><td>{event.effective_date}</td><td>{formatMoney(event.amount_minor, event.currency)}</td></tr>)}</tbody>
+                  <tbody>{events.map(event => <tr key={event.id}><td>{eventNames[event.kind] ?? event.kind}{event.kind === 'expense' && <small>{event.category_name || 'Sin categoría'}</small>}{event.kind === 'transfer' && <><small>{BigInt(event.amount_minor) < 0n ? 'Hacia' : 'Desde'}: {event.counterparty_name}</small><small>Referencia: {event.id}</small></>}{event.cycle_name && <small>Ciclo: {event.cycle_name}</small>}<small>Registrado: {event.created_at}</small></td><td>{event.effective_date}</td><td>{formatMoney(event.amount_minor, event.currency)}</td></tr>)}</tbody>
                </table></div>
                <fieldset disabled={reading || openingBusy || walletBusy}>
                    <MovementForm key={selected.id} account={selected} funds={wallets.find(w => w.currency === selected.currency)?.funds || []} categories={categories} cycles={planning.cycles} today={settings.today || ''} onRecorded={refresh} onBusy={setMovementBusy} />

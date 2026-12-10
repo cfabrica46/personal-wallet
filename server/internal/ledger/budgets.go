@@ -107,6 +107,10 @@ func (s *Service) UpdateCategory(id string, in CategoryUpdate, key string) (stri
 }
 
 func validateExpenseCategory(tx *sql.Tx, id string) error {
+	return validateMovementCategory(tx, id, "expense")
+}
+
+func validateMovementCategory(tx *sql.Tx, id, expected string) error {
 	var kind string
 	var archived bool
 	err := tx.QueryRow(`SELECT kind,archived FROM categories WHERE id=?`, id).Scan(&kind, &archived)
@@ -119,8 +123,8 @@ func validateExpenseCategory(tx *sql.Tx, id string) error {
 	if archived {
 		return problem(422, "category_archived", "category_id", "La categoría está archivada. Selecciona otra o registra sin categoría.")
 	}
-	if kind != "expense" {
-		return problem(422, "category_kind_mismatch", "category_id", "Selecciona una categoría de gasto.")
+	if kind != expected {
+		return problem(422, "category_kind_mismatch", "category_id", "Selecciona una categoría compatible con el movimiento.")
 	}
 	return nil
 }
@@ -218,8 +222,8 @@ func (s *Service) MonthlyBudgets(currency money.Currency, month string) (Monthly
 			indices[r.CategoryID] = i
 		}
 		// Sum in arbitrary precision, not SQLite SUM (which can overflow across accounts).
-		rows, err = tx.Query(`SELECT COALESCE(e.category_id,''),l.amount FROM events e JOIN legs l ON l.event_id=e.id
-			WHERE e.kind='expense' AND l.currency=? AND substr(e.effective_date,1,7)=?`, currency, month)
+		rows, err = tx.Query(`SELECT COALESCE(category_id,''),amount FROM financial_effects
+			WHERE original_kind='expense' AND currency=? AND substr(effective_date,1,7)=?`, currency, month)
 		if err != nil {
 			return err
 		}

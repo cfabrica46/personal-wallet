@@ -35,8 +35,11 @@ Simulación y aprendizaje cloud/AI permanecen como opciones futuras, no requisit
 
 ## Entregas verticales y trazabilidad
 
-Cada entrega atraviesa UI → API → dominio → persistencia y se valida en navegador.
-No completar primero todo el backend.
+La estrategia original era vertical UI → API → dominio → persistencia.
+**Cambio de secuencia aprobado por el owner, 2026-12-08:** terminar primero
+los backends de los MVP y posponer deliberadamente el frontend. Este incremento
+incluye solo MVP-04 backend/API/SQLite; no autoriza MVP-05. Validar por API y
+ejecutable real no equivale a validar una UI ni cerrar la entrega integrada.
 
 | Requisito | Entrega / resultado | Dependencias y límites |
 |---|---|---|
@@ -63,6 +66,18 @@ existentes; esperados sin cobro. Implementado y aceptado por el owner el 2026-12
 **03.4** añade liquidez conservadora por moneda, horizonte inclusivo,
 cobertura compartida y buffer versionado. Implementado; aceptación owner pendiente.
 No equivale a MVP-03 completo.
+
+**MVP-01:** transferencias físicas implementadas con UI; aceptación manual pendiente.
+El [incremento backend](tracker-backend.md) implementa conversiones/comisiones,
+reversas/ajustes de apertura, edición/archivo físico, categorías de ingreso,
+historial global y reportes por moneda, incluido BL-04 backend. Migración 0010.
+Estas capacidades nuevas no tienen todavía UI ni aceptación manual; el dashboard
+visual y el recorrido integrado FT-01–12 siguen pendientes. No cierra el Tracker.
+
+**MVP-04 backend:** 04.1 cobros parciales/vínculos; 04.2 reglas versionadas y
+preview de base común; 04.3 confirmación atómica con snapshot/retry. Implementado
+con migración 0011; evidencia y límites en STATUS y spec. Frontend pospuesto,
+aceptación owner pendiente; no MVP-04 integrado ni recuperación verificada.
 
 ## Aceptación y delegación
 

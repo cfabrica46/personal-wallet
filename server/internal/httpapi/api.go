@@ -57,6 +57,8 @@ func New(s *ledger.Service, origins []string, staticDir string) http.Handler {
 	mux := http.NewServeMux()
 	registerPlans(mux, s)
 	registerLiquidity(mux, s)
+	registerTracker(mux, s)
+	registerIncomeDistribution(mux, s)
 	mux.HandleFunc("GET /api/planning", func(w http.ResponseWriter, r *http.Request) {
 		v, err := s.Planning()
 		if err != nil {
@@ -227,6 +229,18 @@ func New(s *ledger.Service, origins []string, staticDir string) http.Handler {
 			return
 		}
 		send(w, 200, v)
+	})
+	mux.HandleFunc("POST /api/transfers", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.TransferInput
+		if !decode(w, r, &in) {
+			return
+		}
+		v, err := s.Transfer(in, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 201, v)
 	})
 	mux.HandleFunc("POST /api/accounts", func(w http.ResponseWriter, r *http.Request) {
 		var in ledger.CreateAccountInput

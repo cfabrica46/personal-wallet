@@ -66,10 +66,7 @@ func (s *Service) recordMovementTx(tx *sql.Tx, accountID string, in MovementInpu
 		units = -units // strictly positive int64 magnitude
 	}
 	if in.CategoryID != "" {
-		if in.Kind != "expense" {
-			return problem(422, "category_kind_mismatch", "category_id", "En este recorrido solo se categorizan gastos.")
-		}
-		if err := validateExpenseCategory(tx, in.CategoryID); err != nil {
+		if err := validateMovementCategory(tx, in.CategoryID, in.Kind); err != nil {
 			return err
 		}
 	}

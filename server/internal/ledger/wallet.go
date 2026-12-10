@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"database/sql"
+	"encoding/json"
 	"math/big"
 	"strconv"
 	"strings"
@@ -84,11 +85,12 @@ type Allocation struct {
 }
 
 type Wallet struct {
-	Currency  money.Currency    `json:"currency"`
-	Physical  string            `json:"physical_minor"`
-	Available string            `json:"unassigned_minor"`
-	Funds     []*VirtualAccount `json:"funds"`
-	History   []Allocation      `json:"history"`
+	Currency      money.Currency    `json:"currency"`
+	Physical      string            `json:"physical_minor"`
+	Available     string            `json:"unassigned_minor"`
+	Funds         []*VirtualAccount `json:"funds"`
+	History       []Allocation      `json:"history"`
+	Overallocated bool              `json:"overallocated"`
 }
 
 func positive(value string) (int64, error) {
@@ -226,7 +228,7 @@ func (s *Service) Wallet(currency money.Currency) (Wallet, error) {
 		if err != nil {
 			return err
 		}
-		w, err = projectWallet(tx, currency, today)
+		w, err = projectWalletMode(tx, currency, today, true)
 		return err
 	})
 	return w, err
@@ -234,6 +236,21 @@ func (s *Service) Wallet(currency money.Currency) (Wallet, error) {
 
 // Replay daily closes. Calendar rolls apply only up to the first manual cycle.
 func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, error) {
+	return projectWalletMode(tx, currency, today, false)
+}
+
+func projectWalletMode(tx *sql.Tx, currency money.Currency, today string, allowOverallocated bool) (Wallet, error) {
+	return projectWalletWithContributions(tx, currency, today, allowOverallocated, nil)
+}
+
+// Proposed contributions are SELECT-only inputs, ordered after persisted facts
+// on the same date, exactly like a newly confirmed allocation.
+type proposedContribution struct {
+	Date, FundID string
+	Units        int64
+}
+
+func projectWalletWithContributions(tx *sql.Tx, currency money.Currency, today string, allowOverallocated bool, proposed []proposedContribution) (Wallet, error) {
 	w := Wallet{Currency: currency, Funds: []*VirtualAccount{}, History: []Allocation{}}
 	rows, err := tx.Query(`
 		SELECT f.id, CASE WHEN purpose='surplus' THEN 'Sobrante' ELSE f.name END,
@@ -269,7 +286,7 @@ func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, e
 	if err := tx.QueryRow(`SELECT COALESCE(MIN(start_date),'') FROM budget_cycles`).Scan(&cycleCutoff); err != nil {
 		return w, err
 	}
-	rows, err = tx.Query(`
+	query := `
 		SELECT e.effective_date day,'','','physical' kind,l.amount,o.sequence seq
 		FROM legs l JOIN events e ON e.id=l.event_id JOIN wallet_order o ON o.kind='physical' AND o.item_id=l.id WHERE l.currency=?
 		UNION ALL
@@ -287,7 +304,18 @@ func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, e
 		SELECT substr(a.occurred_at,1,10),'',a.fund_id,a.kind,a.amount,o.sequence
 		FROM allocation_entries a JOIN funds f ON f.id=a.fund_id
 		JOIN wallet_order o ON o.kind='legacy' AND o.item_id=a.id
-		WHERE f.currency=? ORDER BY day,seq`, currency, currency, currency)
+		WHERE f.currency=?`
+	args := []any{currency, currency, currency}
+	if len(proposed) > 0 {
+		body, err := json.Marshal(proposed)
+		if err != nil {
+			return w, err
+		}
+		query += ` UNION ALL SELECT json_extract(value,'$.Date'), '', json_extract(value,'$.FundID'), 'contribution', json_extract(value,'$.Units'), 9223372036854775807 FROM json_each(?)`
+		args = append(args, string(body))
+	}
+	query += ` ORDER BY day,seq`
+	rows, err = tx.Query(query, args...)
 	if err != nil {
 		return w, err
 	}
@@ -299,7 +327,7 @@ func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, e
 				return problem(422, "insufficient_fund", "amount_minor", "Saldo insuficiente en "+f.Name+" al cierre del "+day+".")
 			}
 		}
-		if physical.Cmp(&allocated) < 0 {
+		if !allowOverallocated && physical.Cmp(&allocated) < 0 {
 			return problem(422, "insufficient_unassigned", "amount_minor", "Saldo sin asignar insuficiente en "+string(currency)+" al cierre del "+day+".")
 		}
 		return nil
@@ -373,5 +401,6 @@ func projectWallet(tx *sql.Tx, currency money.Currency, today string) (Wallet, e
 	}
 	w.Physical = physical.String()
 	w.Available = new(big.Int).Sub(&physical, &allocated).String()
+	w.Overallocated = physical.Cmp(&allocated) < 0
 	return w, nil
 }

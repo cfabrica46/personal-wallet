@@ -53,6 +53,9 @@ func TestOpenInitializesSchema(t *testing.T) {
 		"rules", "distributions", "distribution_lines", "commitments",
 		"goals", "reconciliations", "liquidity_buffers", "settings",
 		"plans", "plan_versions", "plan_payments", "liquidity_buffer_versions",
+		"opening_adjustments", "account_metadata_versions", "plan_payment_reversals",
+		"plan_collections", "plan_collection_reversals", "income_rules", "income_rule_versions",
+		"income_distributions", "income_distribution_lines",
 		"schema_migrations",
 	}
 	for _, table := range tables {
@@ -84,8 +87,8 @@ func TestMigrateRepeatedInitialization(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 9 {
-		t.Fatalf("migration count = %d, want 9", n)
+	if n := scalarInt(t, db, `SELECT COUNT(*) FROM schema_migrations`); n != 11 {
+		t.Fatalf("migration count = %d, want 11", n)
 	}
 	if n := scalarInt(t, db, `SELECT week_start FROM settings WHERE id=1`); n != 4 {
 		t.Fatalf("repeated migration overwrote settings: %d", n)
@@ -107,8 +110,8 @@ func TestOpenReopensPersistentDatabase(t *testing.T) {
 	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM categories WHERE id='synthetic-category'`); n != 1 {
 		t.Fatal("synthetic record did not survive close/reopen")
 	}
-	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 9 {
-		t.Fatalf("migration count after reopening = %d, want 9", n)
+	if n := scalarInt(t, reopened, `SELECT COUNT(*) FROM schema_migrations`); n != 11 {
+		t.Fatalf("migration count after reopening = %d, want 11", n)
 	}
 	var journal string
 	if err := reopened.QueryRow(`PRAGMA journal_mode`).Scan(&journal); err != nil || journal != "wal" {

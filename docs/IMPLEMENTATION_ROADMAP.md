@@ -5,6 +5,12 @@ Alcance autorizado de este checkpoint: documentación base, no código.
 Modalidad B; C3/U3/R3 para el conjunto por cruce UI/API/datos y políticas
 financieras aún abiertas. La aprobación del plan no aprueba cada alternativa.
 
+Actualización de secuencia 2026-12-08: owner aprobó implementar todo MVP-04
+solo backend/API/SQLite, con frontend deliberadamente pospuesto hasta terminar
+los backends de los MVP. 04.1–04.3 implementados con contrato en su spec;
+aceptación owner pendiente. MVP-05 no está autorizado en este incremento.
+La validación backend no cierra la entrega UI integrada.
+
 ## Punto de partida y secuencia
 
 Actualización 2026-12-08: **03.1–03.4 implementados; 03.2/03.3 aceptados por el owner,
@@ -25,9 +31,9 @@ features implementadas. Stack y dos libros permanecen como en ADR-0001/0002.
 | 2 | 03.2 | Ciclos manuales y controles de ciclo/semana/weekend coexistentes. Implementado y aceptado por el owner. |
 | 3 | 03.3 | Compromisos/esperados versionados; pagos parciales y vínculo único de gastos. Implementado y aceptado por el owner, sin cobro. |
 | 4 | 03.4 | Disponible/desglose conservador, cobertura compartida, horizonte inclusivo y buffer. Implementado; aceptación owner pendiente. |
-| 5 | [04.1](specs/income-distribution.md) | Cobro enlazado, sin duplicar ingreso. |
-| 6 | 04.2 | Reglas versionadas y propuesta sin efectos monetarios. |
-| 7 | 04.3 | Confirmación atómica, idempotente y resistente a propuesta obsoleta. |
+| 5 | [04.1](specs/income-distribution.md) | Backend implementado: cobro parcial/enlazado sin duplicar ingreso; UI pospuesta. |
+| 6 | 04.2 | Backend implementado: reglas versionadas y preview sin escrituras; UI pospuesta. |
+| 7 | 04.3 | Backend implementado: confirmación atómica/idempotente con snapshot; UI pospuesta. |
 | 8 | [05.1](specs/reconciliation-recovery.md) | Observación y resolución; ajustes dependen del primitivo de corrección de Tracker. |
 | 9 | 05.2 | Recuperación verificada y recorrido integrado. |
 

@@ -45,12 +45,24 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 - **Conversion**: per I5. Source amount and fee require physical coverage and sufficient unassigned in the source currency.
 - **Adjustment**: single signed leg created from reconciliation (or manual correction) with mandatory reason. Adjustments may expose an over-allocated state (`unassigned < 0`), which the UI must surface as a warning — hiding reality is worse than a red flag. Negative adjustments may not overdraw the account below zero.
 - **Reversal**: new corrective event with mirrored legs (and mirrored linked allocation entries), linked via `reverses_event_id`, mandatory reason and explicit effective date. An event can be reversed at most once; reversals cannot be reversed. Rejected if it would overdraw an account or a fund (resolve via reallocation first). Temporal reporting follows §4b; a real refund is not a corrective reversal.
+- **MVP-01 backend correction contract, approved 2026-12-08:** full reversals
+  cover income/expense/transfer/conversion, including source fees; opening uses
+  a linked nonzero signed adjustment instead. No reversal of adjustments.
+  Reasons are free text, trimmed, 1–500 characters; correction effective date
+  cannot precede its original or exceed financial today. All affected openings
+  and subsequent physical daily closes still apply.
+- A linked payment in an open commitment can be corrected atomically: retain
+  original payment and reversal, decrease execution, restore remaining and advance
+  revision. Reversals of payments in completed/cancelled commitments are blocked;
+  reopening these plans is not approved. A reversed expense cannot be newly linked.
+  See [backend contract](tracker-backend.md).
 - **Allocation / reallocation**: use the currency's unassigned or a virtual account. Reject insufficient source balance. Cycle remainder stays reserved in Sobrante until spent or explicitly redistributed.
 
 ### 4a. Account lifecycle — approved
 - An account's currency is immutable. Editing metadata must not rewrite executed amounts, dates or references.
 - Archive a physical account only when its current balance is zero and there are no pending references (including planned operations). Virtual balances are independent of the archived bank. Archiving preserves all history and blocks new financial movements.
 - Archived accounts remain represented in historical reports; archiving must never remove wealth or past activity from totals.
+- Archived physical accounts also reject new corrective events in MVP-01.
 
 ### 4b. Effective dates, backdating and corrections — approved
 - Keep the financial **effective date** distinct from the immutable **registration timestamp**. Financial day/period boundaries use an explicit configurable reporting timezone; do not infer it from currency.
@@ -61,12 +73,42 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
 - A backdated correction may restate an earlier period. The original, correction, link, reason and registration timestamps remain inspectable; append-only history does not mean reports can never be recalculated.
 - A **real refund** represents newly received money on its actual effective date, linked to the expense. It does not invalidate the original expense and must not be classified as ordinary income. Refund execution is outside the first delivery; its feature contract remains deferred.
 
-## 5. Income distribution — algorithm details provisional
-- Received income generates a **proposed** distribution from rules effective on the received date; nothing executes without confirmation.
-- Semantics: rules sorted by priority (ascending). `fixed` rules take their amount in order while income remains (partially funded when insufficient). `percent` rules then apply their percentage (basis points) **of the amount remaining after fixed rules**, in priority order, floor-rounded. Whatever remains stays unassigned in the receiving currency.
-- The confirmed distribution stores lines with the rule version that produced each amount (I7) and allocates to virtual accounts in the receiving currency.
-- Editing a rule ends its current version (`effective_to`) and creates a new version sharing a lineage id.
-- Pending before this feature: common vs successive percentage base, excess percentages, priority ties, rule limits, extraordinary/partial income, effective-range boundaries, stale preview and reversal of distributed income. The earlier algorithm above does not settle these ambiguities.
+## 5. Income distribution — backend contract approved 2026-12-08
+- Expected incomes remain plans. Partial collection creates one ordinary income
+  and link atomically, or links an existing whole income to one expected plan.
+  No overcollection: explicitly edit the planned total first. The remainder
+  retains its planned date; explicit expected account must match. Currency/type
+  are immutable. Cancellation closes only the remainder, preserving execution.
+- Any ordinary, unreversed income, planned or extraordinary, can have one
+  confirmed distribution. Openings/conversions are not income. Collection does
+  not allocate purpose or open a cycle.
+- Use rules effective on the income's financial date, same currency only.
+  Fixed rules consume the income first, ascending priority, partially funded
+  if insufficient. Percent rules all use the **same base remaining after all
+  fixed rules**, never a successive base. Priorities must be unique among active
+  rules of a currency; active percentages sum to at most 10000 basis points.
+  Floor each amount; residual stays unassigned. 100/20/50%/50% = 20/40/40.
+- Versions are append-only with strictly increasing start dates per lineage;
+  ranges are derived [from,next from). Explicit backdating relative to today
+  is supported, insertion before an existing version is not. Deactivation is
+  an inactive version. Observed revisions prevent lost updates.
+- Preview is read-only, including simulated contributions through the existing
+  daily-close projection. It shows zero-funded lines, bases, versions, rounding
+  remainder and coverage status. A digest binds its financial snapshot, not
+  authentication or idempotency. Confirm recalculates under the transaction
+  lock; changes require a fresh preview, never silent alteration.
+- Contributions use the income date and existing virtual operations. All
+  historical closes must remain covered, not just today's unassigned balance.
+  No automatic scaling to available funds or second distribution of a remainder.
+  Wealth remains physical only; purposes stay global per currency.
+- Confirmed snapshot and positive lines/operation links persist atomically with
+  the durable result. Zero lines stay in the snapshot, not as zero operations.
+  Rule changes never recalculate executed distributions.
+- Open partial collections can be reversed atomically with their plan revision;
+  closed expected plans cannot reopen. Income with a confirmed distribution
+  (including legacy distributions) cannot be reversed in this increment.
+  No automatic release or deletion of contributions. See the
+  [feature contract](income-distribution.md).
 
 ## 6. Budgets and liquidity — feature details provisional
 - **03.3 approved, 2026-12-08:** commitments and expected-income plans never
@@ -78,7 +120,7 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
   reduce it below execution. Each mutation checks the observed revision.
   Cancelling closes only the remainder and preserves executed payments.
   Completed/cancelled plans cannot reopen in this increment. Expected-income
-  collection remains MVP-04.1 on the same plan identity. See the
+  collection uses MVP-04.1 on the same plan identity (§5). See the
   [03.3 contract](budget-liquidity.md#033--contrato-aprobado-2026-12-08).
 - **03.1 approved, 2026-12-08:** monthly budgets are explicit per category,
   currency and calendar month, without automatic recurrence. Limit changes append
@@ -109,6 +151,10 @@ Scope and priorities: [MVP](mvp.md). First vertical delivery: [Financial Tracker
   opened today in the reporting timezone; initial activation preserves earlier
   legacy calendar closures and current balances. See the [03.2 contract](budget-liquidity.md).
 - Spending reports must preserve original expenses and apply corrective effects by their effective dates (§4b). The previous blanket exclusion of reversed expenses is superseded; precise budget-period behavior belongs in its feature spec.
+- **BL-04 backend approved, 2026-12-08:** month/week/weekend apply each effect
+  on its own effective date; a reversal takes the automatically compatible cycle
+  for that date, without changing original cycle attribution. Negative corrective
+  consumption remains visible; no fee or conversion principal is ordinary spending.
 - **03.4 approved, 2026-12-08:** per currency, available = liquid physical
   balances − all virtual balances − (included pending obligations − fund
   coverage) − buffer. Negative results remain deficits. Reserved physical

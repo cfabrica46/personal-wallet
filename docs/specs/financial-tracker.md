@@ -10,6 +10,20 @@ Modalidad B. Implementación prevista C3/U2/R3: UI/API/persistencia y dinero.
 Objetivo de aprendizaje: recorrer un flujo completo y comprender sus garantías.
 Fuente de reglas compartidas: [domain.md](domain.md), especialmente §4a–4b.
 
+## Incremento backend aprobado e implementado — 2026-12-08
+
+El owner autorizó toda la deuda MVP-01 solo en backend/API/SQLite y aprobó el
+[contrato específico](tracker-backend.md), incluidas las decisiones de corrección,
+saldo al corte y BL-04 backend. Este contrato sustituye las propuestas de backend
+de los apartados posteriores; no implementa ni aprueba UI nueva.
+
+Implementados conversiones/fees, reversas, ajustes de apertura, edición/archivo
+de cuentas, categorías de ingreso, historial global y reportes por moneda.
+`ledger/tracker_backend_test.go`, `httpapi/tracker_test.go` y
+`sqlite/tracker_test.go` cubren FT-03–09/12 y las garantías FT-05/06/10/11 para
+estos contratos. Evidencia actual en [STATUS](../STATUS.md), no en reportes históricos.
+Frontend nuevo/recorrido integrado y aceptación manual pendientes.
+
 ## Resultado y alcance
 
 Desde el navegador local, registrar dinero real y entender qué eventos explican
@@ -183,6 +197,50 @@ conservar cuenta/key/contenido tras reload en la misma pestaña. Salida FT-01,
 concurrentes que no caben juntos, overflow posterior y reintento sin duplicación.
 
 ### Contratos de los siguientes tramos (desarrollo pendiente)
+
+#### Transferencias · contrato aprobado, 2026-12-08
+
+Owner aprobó este incremento vertical de deuda MVP-01, modalidad B,
+C3/U2/R3. No autoriza conversiones, correcciones ni el resto del Tracker.
+Objetivo de aprendizaje: traslado físico vs reasignación virtual.
+
+- `POST /api/transfers` con `source_account_id`, `destination_account_id`,
+  `currency`, `amount_minor`, `effective_date` y `Idempotency-Key`.
+  Importe positivo int64 canónico en minor units string. Respuesta 201
+  `{event_id}`, idéntica en replay; otro payload con la misma key da 409.
+- Dos cuentas activas distintas de igual moneda PEN/USD; fecha desde la apertura
+  de ambas hasta hoy en timezone financiera. Verificar todos los cierres diarios
+  afectados de ambas cuentas, incluidos overflow y saldo insuficiente posterior.
+- Un evento `transfer`, legs `source` negativa y `destination` positiva,
+  deduplicación y atribución automática de ciclo vigente bajo una transacción.
+  No crea ingreso/gasto, categoría, fee, aporte ni cierre de ciclo.
+  Patrimonio por moneda, fondos y Sin asignar permanecen intactos; no requiere
+  dinero Sin asignar. Pasar de líquido a reservado sí reduce liquidez elegible.
+- UI: origen/destino/importe/fecha → resumen «sale de / entra en» → confirmación.
+  Historia de ambas cuentas expone mismo evento, importe firmado y contraparte.
+  Intento incierto conserva key/body en la misma pestaña tras reload; rechazo
+  permite editar sin perder campos. Éxito con GET fallido reintenta solo lectura.
+- Errores: 400 JSON/key; 404 cuenta ausente; 422 cuentas iguales, archivadas,
+  moneda, fecha, importe o cierre inválidos; 409 conflicto de key; 503 DB ocupada.
+- Salida FT-02/03/05/06/10/11: A=1000/B=500 → transferir 300 → 700/800;
+  asignación total intacta, dos monedas, fallo entre legs y al guardar replay,
+  concurrencia por saldo/key, reapertura/retry y seguridad HTTP negativa.
+  E2E real compilado/Vite × IP/localhost, confirmación, errores/foco, móvil,
+  respuesta perdida/reload/retry y POST confirmado + fallo de lectura.
+  Aceptación manual del owner se registra aparte.
+
+**Evidencia ejecutada:** `ledger/transfers_test.go` cubre FT-02/03 y garantías
+FT-05/06/10/11 para esta operación, patrimonio totalmente asignado, límite int64,
+ambas aperturas, Lima/UTC, cierres posteriores, rollback entre legs/resultados,
+competencia por saldo/key, reopen/replay y atribución de ciclo sin consumo.
+`httpapi/transfers_test.go` cubre contrato y seguridad negativa. Browser:
+`transfers.spec.ts` (4 casos) y `transfers-flow.ts`/`origins.spec.ts` (compilado/
+Vite × IP/localhost, reinicio real y replay). Suite final 28/28 Chromium PASS;
+Go race/build/vet/mod verify y web test/build PASS. Esto no verifica conversiones,
+correcciones, restore ni cierre de todo FT-01–12; aceptación owner pendiente.
+
+Las tablas/propuestas históricas de transferencias siguientes quedan concretadas
+por el contrato anterior. Los demás tramos continúan pendientes.
 
 | Tramo / flujo en navegador | Datos y efecto confirmado | Rechazos / evidencia de salida |
 |---|---|---|

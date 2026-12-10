@@ -1,6 +1,324 @@
 # Current status
 
-## Checkpoint actual — MVP-03.4 implementado, 2026-12-08
+## Checkpoint actual — MVP-04 backend/API/SQLite, 2026-12-08
+
+- Owner solicitó implementar todos los puntos de MVP-04 después del plan
+  recomendado: 04.1 cobros, 04.2 reglas/preview, 04.3 confirmación.
+  Frontend deliberadamente pospuesto hasta terminar los backends de los MVP.
+  No autorización para MVP-05, restore, datos reales ni staging/commit/push.
+  [Contrato](specs/income-distribution.md). Aceptación owner **pendiente**.
+- Modalidad B; **C3/U2/R3**, varios módulos, reglas/vigencias e historia/dinero.
+  Aprendizaje: separar expectativa, ingreso ejecutado y asignación virtual.
+  Skill domain-discovery reutilizada para invariantes y contrato; sin skills de
+  UI por exclusión expresa del frontend. No agentes/dependencias nuevas.
+- Git de entrada sucio en main, con transferencias y cierre backend MVP-01
+  previos sin commit, incluidos cambios web. Preservados; ningún archivo web
+  modificado por este incremento. Aceptaciones anteriores pendientes no inferidas.
+
+### Implementado
+
+- `CollectPlan`: ingreso nuevo + revisión/vínculo atómicos, o vínculo de ingreso
+  existente completo sin duplicarlo; parciales, rechazo de sobrecobro y revisión
+  observada. Fecha prevista permanece; cuenta explícita debe coincidir.
+  `Plans` añade collections aparte de payments; liquidez/archivo consumen los
+  nuevos estados. Extraordinarios siguen ingreso ordinario, sin esperado ficticio.
+- `IncomeRules`/Create/Update: versiones inmutables, moneda fija, intervalos
+  derivados [desde,siguiente desde), starts crecientes por identidad,
+  desactivación explícita y control de revisión. Valida prioridades activas
+  únicas y suma porcentual <=10000 bp en todas las fronteras temporales.
+- `PreviewDistribution`: fijos primero, parcialmente financiados por ingreso;
+  porcentajes sobre base común posterior a fijos, floor exacto y residuo libre.
+  Proyección SELECT-only con propuestas, sin inserts temporales ni aportes.
+  Comprueba cierres históricos, no solo saldo actual; devuelve bloqueo explícito.
+- `ConfirmDistribution`: recalcula bajo lock y compara digest de snapshot;
+  stale exige otra revisión. Un reparto por ingreso, snapshot/versiones/operaciones
+  positivas/resultado durable atómicos. Retry devuelve ID original. Ceros quedan
+  en snapshot, no crean operaciones. Patrimonio físico intacto.
+- `Reverse`: cobro parcial de esperado abierto restaura pendiente y avanza
+  revisión atómicamente. Esperado cerrado o ingreso repartido bloquea reversa;
+  preserva historia y no libera propósitos automáticamente.
+- Migración **0011** añade seis tablas append-only sin reinterpretar legacy
+  ni cambiar fingerprints/resultados previos. Resultados de cobro usan revisión
+  durable y su vínculo inmutable para resolver event_id también en replay.
+  No se debilitaron los CHECK de resultados ni virtual_operations.event_id.
+- Rutas/DTOs/errores en la spec y `httpapi/income_distribution.go`; guards y JSON
+  estricto conservados. `money.PercentFloor` ahora retorna error para operandos
+  fuera del contrato (moneda/negativos/bp), sin overflow intermedio.
+
+### Evidencia y límites
+
+- TDD inicial rojo por servicios/DTOs ausentes. Caso base después PASS.
+  Se corrigió SQL ambiguo `created_at` al ampliar los joins y la primera forma
+  de resultado que mezclaba planning_id con account/event (CHECK lo rechazó):
+  se usa revisión + vínculo durable, no un bypass del esquema.
+  Fixture de timezone había usado un helper que configura UTC; reemplazada por
+  apertura explícita en Lima, sin relajar la frontera de fecha financiera.
+- Desde `server/`: `go test -race -count=1 ./...` PASS;
+  `go build ./...`, `go vet ./...`, `go mod verify` PASS;
+  `gofmt -l cmd internal` sin archivos. Concurrencia/replay repetidos:
+  `go test ./internal/ledger -run 'TestIncomeConcurrent|TestIncomeDistributionConcurrent' -count=10`
+  PASS.
+- Nuevos tests ledger cubren ID-01–07: parciales/vínculo/cierre/cancelación,
+  corrección abierta y bloqueo cerrado/repartido, base común, fijos insuficientes,
+  floor/ceros/MaxInt64/PEN/USD, AC10 30%→40%, vigencias/deactivación/empates/exceso,
+  stale por regla/disponibilidad, déficit histórico pese a ingreso posterior,
+  cierre mensual de ciclo, preview sin `total_changes()`, archivo/reversa,
+  append-only, fallos inducidos y competencia entre handles/keys.
+- HTTP prueba todas las rutas nuevas, JSON/campos/key/Host/Origin hostiles sin
+  operaciones nuevas. SQLite prueba upgrade desde 0010 preservando plan,
+  hash/replay/importe y foreign_key_check/integrity. Conteos esperados avanzan
+  de diez a once, conservando fixtures históricas.
+- `go test ./cmd/wallet -run TestIncomeBackendExecutableRestart -count=1 -v`
+  PASS: construye binario, ejecuta API por IP/localhost, descarta respuesta ya
+  confirmada, reintenta y reinicia base sintética; snapshot/IDs persistentes.
+  También incluido en la suite race (binario hijo normal, no instrumentado).
+- **Checklist README ejecutado literalmente** mediante extracción del bloque
+  Python; solo URL reemplazada por puerto temporal aislado. PASS contra binario
+  real con SQLite sintética, IP/localhost y reinicio: físico 10000, fondo 4000,
+  Sin asignar 6000; dos cobros, un reparto, histórico intacto, stale y reversa
+  repartida rechazados. Sin bases/procesos del owner ni datos reales.
+- Sin frontend nuevo ni browser E2E ejecutado en este incremento; no se presenta
+  smoke HTTP/build como navegador o aceptación humana. Suite web previa no
+  reejecutada. No auth remota, paginación/gran volumen, backup/restore, corte real
+  de red, reversas de planes cerrados/ingresos repartidos, anulación del reparto,
+  split de ingreso entre esperados ni reparto repetible.
+- Limitación explícita de reglas: no insertar vigencias antes de otra versión
+  ya registrada; digest conservador puede caducar por metadata/estado aunque
+  importes coincidan. Solo evaluación sintética hasta recovery verificado.
+
+### Aprendizaje, documentación y continuidad
+
+- Recorrido: POST collections → `CollectPlan` → `recordOnce`/`recordMovementTx`
+  → ingreso/revisión/vínculo/resultado → GET plans/liquidity. Luego preview →
+  versiones vigentes → base común → `projectWalletWithContributions` →
+  digest → confirm → snapshot/operaciones/vínculos/resultado → GET distributions.
+  Diagnosticar con fecha efectiva, versión, bases, primer cierre y código de
+  bloqueo; no confundir remanente del ingreso con Sin asignar global.
+  Respuesta incierta: misma key/body; confirmado + GET fallido: solo lectura.
+- DIA: actualizados README/checklist/mapa, spec de feature y dominio §5,
+  arquitectura, estrategia MVP y roadmap para registrar backend-first aprobado,
+  implementación real y frontend/aceptación pendientes. Sin ADR nuevo:
+  stack/dos libros/atomicidad no cambiaron. Recovery futuro debe incorporar seis
+  tablas nuevas, snapshots, planning_writes, operaciones/wallet_order/resultados;
+  no se implementó ni verificó export/restore.
+- [Checklist owner](../README.md#validación-backend-mvp-04--aceptación-pendiente)
+  preparado y comprobado por agente, pendiente de observados/aceptación humana.
+- Git de cierre inspeccionado; `git diff --check` PASS. Sin staging/commit/push;
+  baseline previo conservado. Propuesta no ejecutada:
+  `feat: add versioned income collections and atomic distributions`.
+  Archivos nuevos propios:
+  `server/cmd/wallet/income_smoke_test.go`,
+  `server/internal/httpapi/income_distribution{,_test}.go`,
+  `server/internal/ledger/{collections,income_rules,income_distribution,income_distribution_test}.go`,
+  `server/internal/sqlite/income_distribution_test.go`,
+  `server/internal/sqlite/migrations/0011_income_distribution.sql`.
+  Deltas propios compartidos con baseline: README,
+  `docs/{STATUS,ARCHITECTURE,IMPLEMENTATION_ROADMAP}.md`,
+  `docs/specs/{domain,mvp,income-distribution}.md`,
+  `server/internal/httpapi/api.go`, `server/internal/ledger/{plans,wallet,corrections}.go`,
+  `server/internal/money/{money,money_test}.go`,
+  `server/internal/sqlite/{db_test,tracker_test}.go`.
+  Separar hunks del trabajo previo antes de autorizar staging; excluir web,
+  otros deltas MVP-01, bases/binarios/logs/builds/sesiones/test-results.
+- Próxima salida: owner revisa/acepta API o reporta discrepancias. Frontend queda
+  pospuesto; MVP-05 requiere su propio contrato/alcance autorizado, sin avance
+  automático ni declarar completa la entrega integrada.
+
+## Checkpoint anterior — MVP-01 backend/API/SQLite, 2026-12-08
+
+- Owner pidió toda la deuda MVP-01 únicamente en backend/base de datos y aprobó
+  el contrato propuesto, incluido BL-04 backend y el bloqueo recomendado de
+  reversas sobre pagos de planes completados/cancelados.
+  [Contrato/plan](specs/tracker-backend.md). Sin autorización para UI nueva,
+  staging/commit/push, MVP-04/05, export/restore o datos reales.
+- Modalidad B, C3/U2/R3: varios módulos, correcciones e historia financiera.
+  Aprendizaje: separar actividad ordinaria, efecto correctivo y saldo al corte.
+  Skill domain-discovery reutilizada para invariantes/decisiones/aceptación;
+  sin diseño/revisión de UI nueva ni necesidad de cargar skills visuales.
+- Git de entrada en `main` con incremento de transferencias sin commit
+  (README/docs/API/accounts y web modificados; servicio/tests/panel transfer
+  untracked). Preservado; ningún cambio frontend adicional en este incremento.
+
+### Implementado
+
+- `Convert` + `/api/conversions`: importes ejecutados PEN↔USD, fee origen separado,
+  tasas derivadas exactas half-even, dos aperturas/cierres/cobertura virtual,
+  evento atómico/idempotente. Fee cero omite leg; no ingreso por el abono.
+- `Reverse` y `AdjustOpening` + rutas de eventos: motivo/fecha explícitos,
+  legs/fees/propósitos espejados, vínculos en ambos sentidos y apertura intacta.
+  Ajuste puede exponer sobreasignación; nunca sobregiro físico ni fondo negativo.
+  Wallet/Liquidity añaden `overallocated`/Sin asignar negativo en lecturas.
+  Escrituras ordinarias siguen exigiendo todos los cierres: déficit histórico
+  requiere resolución explícita fechada, no solo ingreso posterior.
+- Reversa de pago parcial: mantiene pago original, restaura pendiente/ejecutado
+  y avanza revisión en la misma transacción. Bloquea planes cerrados y nueva
+  vinculación de cualquier gasto revertido. API identifica revisión `correction`;
+  storage conserva action `edit` con vínculo explícito sin reconstruir tablas.
+- `UpdateAccount`/`ArchiveAccount`: moneda inmutable, metadata validada y
+  snapshots de cambios; archivo solo cero/sin referencias pendientes (incluye
+  esperados/conciliaciones abiertas legacy), bajo el mismo lock que movimientos/planes.
+- Categorías de ingreso opcionales compatibles, con renombrado/archivo existente.
+- `GlobalEvents`/`EventDetail`/`Reports`: filtros combinables inclusivos,
+  evento único con todas las legs, metadata actual, saldos físicos al corte,
+  flujos/correcciones/fees/ajustes y desglose por categoría/moneda. Reportes
+  siempre PEN/USD con ceros; sin sumar monedas ni inferir tasas de mercado.
+- `Events` local conserva campos anteriores y añade detalle; agrupa principal/fee
+  sin duplicar evento. Saldos/historial/reportes agregan con `big.Int`, no SUM
+  SQLite susceptible de overflow intermedio.
+- BL-04 backend: `financial_effects` alimenta presupuestos por mes/ciclo/semana/
+  weekend. Original permanece; reversa usa fecha/ciclo compatible propios.
+- Migración 0010: `opening_adjustments`, `account_metadata_versions`,
+  `plan_payment_reversals`, índices/vista/triggers. No dependencias nuevas.
+  Upgrade desde 0009 conserva importes, hashes/IDs y replay previo.
+
+### Validación y límites
+
+- TDD inicial rojo por servicios/DTOs ausentes; luego caso FT-04 pasa.
+  Suite inicial detectó expectativas de nueve migraciones: actualizadas a diez,
+  sin cambiar fixtures previas ni debilitar invariantes.
+- `server/`: `go test -race -count=1 ./...` PASS; `go build ./...`,
+  `go vet ./...`, `go mod verify` PASS; `gofmt -l cmd internal` sin archivos.
+  Nuevos tests en `ledger/tracker_backend_test.go`, `httpapi/tracker_test.go`,
+  `sqlite/tracker_test.go`. Cubren moneda/precision/límites, fee cero/exacto/
+  insuficiente, tasas half-even >safe integer, Lima/UTC, aperturas y cierres
+  posteriores, AC14/15, BL-04, planes parciales/cerrados, referencias/archivo,
+  reportes >int64, rollback en legs/propósitos/revisión/resultado durable,
+  carreras entre handles, reopen/retry y upgrade/foreign keys/integrity.
+- Repetición dirigida de concurrencia/replay:
+  `go test ./internal/ledger -run 'TestBackendConcurrent|TestBackendDurableReplay' -count=10`
+  PASS, además de la suite race.
+- HTTP prueba rutas sobre SQLite real sintética, JSON/keys/filtros inválidos,
+  Host/Origin hostil sin escrituras y compatibilidad de respuestas aditivas.
+- `web/`: `npm test` 2/2, `npm run build`, `npm run test:e2e`
+  **28/28 Chromium PASS**. Regresión heredada compilado/Vite × IP/localhost,
+  incertidumbre/reload/retry/reinicio y precisión. Sin modificar tests/UI web
+  del owner para este incremento. No es E2E de funcionalidades financieras nuevas.
+- Smoke HTTP **con ejecutable real**: extraídos/ejecutados todos los bloques
+  curl/Python del checklist README, base/puerto temporales aislados y `-dev`;
+  saldos finales USD 101000/PEN 0 archivada, BL-04 +3000/−3000, historia completa
+  idéntica tras reinicio real. PASS. Sin procesos/bases del owner ni datos reales.
+  Se detectó al preparar el smoke que arranque sin compilado exige `-dev`:
+  checklist corregido antes del handoff.
+- Error de fixture: segunda conversión intentaba gastar el 2 de enero dinero
+  devuelto el 3; se corrigió su fecha, no la validación de cierres.
+- Límites: no UI nueva/dashboard visual ni aviso específico nuevo de
+  sobreasignación en frontend; no paginación/prueba de gran volumen, auth remota,
+  WCAG nueva, Safari/Firefox, backup/restore. Snapshots de metadata empiezan en
+  la primera edición/archivo, no inventan nombres históricos previos.
+  No reversas parciales, refunds, recategorización ni corrección de planes cerrados.
+- Aceptación owner: **pendiente**, no inferida de aprobación del contrato,
+  tests ni smoke. [Checklist API reproducible](../README.md#validación-backend-mvp-01-por-api--aceptación-pendiente).
+
+### Aprendizaje, documentación y continuidad
+
+- Recorrido: `httpapi/tracker.go` → `Reverse` (`ledger/corrections.go`) →
+  `recordOnce`/`InTx` → evento/legs + `allocation_entries` + revisión/vínculo
+  de pago → cierres/proyección → resultado durable/commit → `GlobalEvents`/
+  `Reports`; `financial_effects` aplica el mismo signo a los presupuestos.
+  Para diagnosticar, identificar primer cierre, fecha efectiva vs registro,
+  moneda, tipo/rol de leg, original/reversa y revisión del plan. Retry incierto
+  siempre key/body idénticos; no crear una key nueva para una lectura fallida.
+- DIA: README incorpora capacidades/backend vs UI, comandos/checklist y mapa;
+  dominio fija decisiones aprobadas; Tracker/MVP/BL-04 distinguen implementación
+  backend de frontend/aceptación; arquitectura describe proyección/snapshots/
+  reportes; nueva spec backend documenta contrato/API/pruebas/límites.
+  No ADR nuevo: stack, dos libros y atomicidad ya estaban aprobados.
+- Inventario futuro de recovery debe incluir las tres tablas nuevas, entradas
+  de propósito espejadas, revisiones/resultados; upgrade/reopen no demuestra restore.
+- Git: sin staging/commit/push. Propuesta **no ejecutada**, después de revisar/
+  separar el baseline previo de transferencias:
+  `feat: complete MVP-01 backend ledger operations and reports`.
+  Archivos de este delta:
+  `README.md`, `docs/{STATUS,ARCHITECTURE}.md`,
+  `docs/specs/{domain,mvp,financial-tracker,budget-liquidity,tracker-backend}.md`,
+  `server/internal/httpapi/{api,tracker,tracker_test}.go`,
+  `server/internal/ledger/{accounts,account_lifecycle,conversions,corrections,reporting,tracker_backend_test,budgets,movements,periods,plans,wallet,liquidity}.go`,
+  `server/internal/sqlite/{db_test,tracker_test}.go`,
+  `server/internal/sqlite/migrations/0010_tracker_backend.sql`.
+  Excluir web/cambios previos de transferencias de este delta, bases/builds/
+  sesiones/traces/test-results. API/docs/accounts comparten diff con el baseline:
+  no staging por archivo sin separar/revisar ambos incrementos.
+- Siguiente salida: owner contrasta checklist API y acepta/reporta discrepancias;
+  luego acordar integración frontend de MVP-01 y BL-04. Sin avanzar automáticamente.
+
+## Checkpoint anterior — deuda MVP-01 · transferencias implementadas, 2026-12-08
+
+- Owner aprobó transferencias físicas de igual moneda como incremento único y
+  pidió inventario de deuda restante al cierre. No autorización para avanzar
+  a conversiones/correcciones ni staging/commit/push.
+- Modalidad B, C3/U2/R3: UI/API y dinero; aprendizaje: traslado físico vs
+  reasignación virtual. Git de entrada limpio en `main`.
+- [Contrato aprobado](specs/financial-tracker.md#transferencias--contrato-aprobado-2026-12-08):
+  misma moneda/cuentas activas distintas, validación de ambas aperturas/cierres,
+  débito/crédito atómicos, propósito intacto e idempotencia durable.
+- Implementados servicio `Transfer`, ruta `/api/transfers`, contraparte en
+  historial y `TransferPanel` con resumen, confirmación, errores y retry.
+  Se reutiliza esquema 0009; no migración/dependencias nuevas.
+- Validación Go: `go test -race -count=1 ./...` PASS final; `go build ./...`,
+  `go vet ./...`, `go mod verify` PASS, `gofmt -l cmd internal` vacío.
+  Primer TDD rojo por servicio/campos ausentes.
+  El primer pase detectó que el resultado durable exige account_id+event_id:
+  se referencia el origen sin debilitar constraints. `transfers_test.go` cubre
+  PEN/USD, patrimonio completamente asignado, MaxInt64, ambas aperturas,
+  frontera Lima/UTC, cierres posteriores insuficientes/overflow, archivo,
+  conflictos de key, rollback entre legs/al guardar resultado, concurrencia
+  entre handles, reopen/retry antes de validaciones mutables y atribución de
+  ciclo inmutable sin consumo mensual/de ciclo. HTTP añade Host/Origin hostil,
+  JSON/key/importe inválidos sin transferencias, replay y contraparte.
+- Web: `npm test` (2), `npm run build` PASS. E2E dirigido de transferencias/
+  origins **7/7 PASS**; suite completa final `npm run test:e2e`
+  **28/28 Chromium PASS**, incluidos cuatro nuevos tests de transferencias.
+  Compilado/Vite × IP/localhost con confirmación, cambio de liquidez,
+  patrimonio/propósito intactos y reinicio real del backend/replay.
+  Respuesta perdida/reload/retry con key/body idénticos; envío no recibido luego
+  rechazado por saldo cambiado conserva campos; POST confirmado + GET fallido
+  solo consulta. USD completamente asignado >Number.MAX_SAFE_INTEGER y
+  confirmación por teclado; móvil 375px, landscape/texto ampliado y reduced motion.
+- Errores E2E: primer pase llegó a registrar transferencia y falló por
+  selector que omitía espacios del nombre accesible. Selector corregido;
+  no se modificaron expectativas financieras para pasar.
+- Skills: domain-discovery reutilizado para contrato/invariantes; frontend-design
+  conserva paleta #192e38/#f3f6f5/#fff/#20594a/#973d33 y tipografía existente,
+  composición izquierda origen/destino → datos → resumen/confirmación, sin
+  rediseño/dependencias. ui-ux-pro-max búsqueda local de preservación de campos,
+  confirmación y feedback; web-design-guidelines releído y aplicado a panel,
+  integración e historial. Revisión añadió name/autocomplete y estado vacío.
+  Capturas móvil/desktop inspeccionadas: sin overflow de página.
+- Límites: solo Chromium; sin lector de pantalla/WCAG completa/Safari/Firefox,
+  pruebas de gran volumen ni backup/restore. Fecha financiera ISO date-only y
+  dinero exacto usan contratos existentes; no datos financieros en URLs.
+  sessionStorage no protege tras cerrar pestaña/borrar storage; no datos reales.
+- Checkpoint de aprendizaje: `web/src/TransferPanel.tsx` → resumen → POST →
+  `httpapi/api.go` → `Transfer` (`ledger/transfers.go`) → `recordOnce` →
+  evento/atribución/dos legs → `checkDailyCloses` de ambas → resultado/commit →
+  GET de cuentas/wallet/historial. Para diagnosticar, revisar moneda, ambas
+  aperturas y cuenta/primer cierre indicado, no solo saldo actual. Un traslado
+  no requiere Sin asignar y no altera fondos; liquid→reserved sí cambia capacidad.
+  Ante respuesta incierta, misma key/body; confirmado + GET fallido nunca POST.
+- DIA: README añade capacidad/checklist/comandos, arquitectura describe flujo,
+  Tracker fija contrato/evidencia y MVP conserva deuda explícita. Sin cambio
+  de reglas compartidas ni ADR nuevo. Diff revisado y `git diff --check` PASS.
+- Owner: [checklist reproducible](../README.md#validación-de-transferencias-mvp-01-datos-ficticios--aceptación-pendiente)
+  pendiente. Se conservan aceptaciones anteriores sin inferencia.
+- Deuda restante: MVP-01 conversiones, reversas/ajustes de apertura, edición/
+  archivo de cuentas, categorías de ingreso, filtros/reportes/dashboard;
+  integración de correcciones con presupuestos BL-04 de MVP-03. MVP-02 sin
+  bloque PW-01–07 faltante identificado; edición avanzada/archivo de fondos y
+  ciclo de grupos requieren contrato aparte. Recovery sigue MVP-05/transversal.
+- Git: cambios del incremento sin staging/commit/push. Propuesta no ejecutada:
+  `feat: add atomic same-currency account transfers`.
+  Incluir `README.md`, `docs/{STATUS,ARCHITECTURE}.md`,
+  `docs/specs/{financial-tracker,mvp}.md`,
+  `server/internal/httpapi/{api.go,transfers_test.go}`,
+  `server/internal/ledger/{accounts.go,transfers.go,transfers_test.go}`,
+  `web/src/{api.ts,main.tsx,style.css,TransferPanel.tsx}`,
+  `web/tests/e2e/{origins.spec.ts,transfers-flow.ts,transfers.spec.ts}`.
+  Excluir bases, builds, screenshots/traces, sesiones y test-results.
+- Siguiente salida: owner acepta el recorrido o reporta discrepancias; después
+  acordar conversiones PEN/USD y su contrato/fechas/comisión/cobertura antes de
+  código. No avance automático a toda la deuda ni MVP-04.
+
+## Checkpoint anterior — MVP-03.4 implementado, 2026-12-08
 
 - Owner confirmó aceptación manual de 03.3 y aprobó el contrato conservador
   [03.4](specs/budget-liquidity.md#034--contrato-aprobado-2026-12-08).

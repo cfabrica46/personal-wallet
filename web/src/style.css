@@ -73,6 +73,9 @@ button:disabled{cursor:not-allowed}
 .liquidity summary:focus-visible,.liquidity .table-scroll:focus-visible { outline: 2px solid #20594a; outline-offset: 2px; }
 .liquidity th small { display: block; font-weight: 400; }
 .liquidity time { overflow-wrap: anywhere; }
+.transfer-review{border-top:2px solid #20594a;padding-top:16px;font-variant-numeric:tabular-nums}
+.transfer-review:focus,#transfer-read-warning:focus{outline:2px solid #20594a;outline-offset:3px}
+.transfer-review p{overflow-wrap:anywhere}
 @media (max-width: 480px) {
   .liquidity-breakdown > div { flex-wrap: wrap; gap: .25rem 1rem; }
   .liquidity-breakdown dd { margin-left: auto; }

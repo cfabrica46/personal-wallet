@@ -58,6 +58,8 @@ type LiquidityReport struct {
 	BufferMinor           string                   `json:"buffer_minor"`
 	BufferVersionID       string                   `json:"buffer_version_id"`
 	AvailableMinor        string                   `json:"available_minor"`
+	UnassignedMinor       string                   `json:"unassigned_minor"`
+	Overallocated         bool                     `json:"overallocated"`
 	Accounts              []LiquidityAccount       `json:"accounts"`
 	Funds                 []*VirtualAccount        `json:"funds"`
 	Commitments           []LiquidityCommitment    `json:"commitments"`
@@ -127,11 +129,12 @@ func (s *Service) Liquidity(currency money.Currency) (LiquidityReport, error) {
 			return err
 		}
 		out.Today, out.CalculatedAt = today, now.UTC().Format(time.RFC3339Nano)
-		w, err := projectWallet(tx, currency, today)
+		w, err := projectWalletMode(tx, currency, today, true)
 		if err != nil {
 			return err
 		}
 		out.Funds = w.Funds
+		out.UnassignedMinor, out.Overallocated = w.Available, w.Overallocated
 		liquid, reserved, protected := new(big.Int), new(big.Int), new(big.Int)
 		// Accumulate individual legs in Go: SQLite SUM(int64) can overflow even
 		// when every recorded leg and per-account close is individually valid.

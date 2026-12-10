@@ -101,15 +101,34 @@ func TestRateHalfEven(t *testing.T) {
 func TestPercentFloor(t *testing.T) {
 	a := Amount{Units: 100001, Currency: PEN} // 1,000.01
 	// 33.33% of 1,000.01 = 333.303333 -> floor 333.30
-	if got := a.PercentFloor(3333); got.Units != 33330 {
+	if got, err := a.PercentFloor(3333); err != nil || got.Units != 33330 {
 		t.Fatalf("got %d, want 33330", got.Units)
 	}
 	// 100% identity
-	if got := a.PercentFloor(10000); got.Units != 100001 {
+	if got, err := a.PercentFloor(10000); err != nil || got.Units != 100001 {
 		t.Fatalf("got %d, want 100001", got.Units)
 	}
 	// 0%
-	if got := a.PercentFloor(0); got.Units != 0 {
+	if got, err := a.PercentFloor(0); err != nil || got.Units != 0 {
 		t.Fatalf("got %d, want 0", got.Units)
+	}
+}
+
+func TestPercentFloorRejectsUnsupportedOperands(t *testing.T) {
+	for _, tc := range []struct {
+		a  Amount
+		bp int64
+	}{
+		{Amount{Units: -1, Currency: PEN}, 1},
+		{Amount{Units: 1, Currency: PEN}, -1},
+		{Amount{Units: 1, Currency: PEN}, 10001},
+		{Amount{Units: 1, Currency: "EUR"}, 100},
+	} {
+		if _, err := tc.a.PercentFloor(tc.bp); err == nil {
+			t.Fatal("accepted invalid operands", tc)
+		}
+	}
+	if got, err := (Amount{Units: 9223372036854775807, Currency: USD}).PercentFloor(9999); err != nil || got.Units != 9222449699651090329 {
+		t.Fatal(got, err)
 	}
 }

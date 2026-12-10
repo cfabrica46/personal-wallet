@@ -48,14 +48,15 @@ No confundir una simulación de capacidad con garantía de solvencia futura.
 
 U = dominio; I = SQLite/API; E = navegador real; M = owner con datos sintéticos.
 Son criterios de aceptación; la evidencia ejecutada de 03.1–03.4 se detalla
-abajo. BL-04 sigue siendo obligación futura del Tracker.
+abajo. BL-04 backend se incorpora en el [contrato Tracker backend](tracker-backend.md);
+su integración UI y aceptación manual siguen pendientes.
 
 | ID / invariantes | Escenario y resultado exigido | Verificación prevista |
 |---|---|---|
 | BL-01 · I1/I3 | Límite 300 PEN, gasto categorizado 80: consumido 80, restante 220. Aperturas, ingresos, aportes y transferencias no son consumo. USD separado. | U/I/E/M: 03.1 |
 | BL-02 · I7 | Gasto anterior sin categoría permanece visible. Categoría incompatible se rechaza sin evento. No modificar silenciosamente un gasto ejecutado para categorizarlo. | I/E/M: 03.1 |
 | BL-03 · I1/I7 | Gasto único de 20 incluido en controles mensual/semanal, si se aprueban sublímites: cada control muestra 20; total agregado sigue 20. Fronteras de mes/año y timezone explícitas. | U/I/E/M: 03.2 |
-| BL-04 · I7 | AC14–15: corrección efectiva en el mes original cambia ese mes; en otro mes mantiene consumo original y muestra efecto correctivo en el nuevo. | U/I/E/M; E depende de correcciones del Tracker |
+| BL-04 · I7 | AC14–15: corrección efectiva en el mes original cambia ese mes; en otro mes mantiene consumo original y muestra efecto correctivo en el nuevo. Mes/semana/weekend aplican la fecha de cada efecto; ciclo compatible de la reversa, original inmutable. | Backend U/I implementado: `TestBackendCorrectionPeriodsCategoriesAndFilters`, `TestBackendReverseFundAndCycleAttribution`. UI/E/M nuevos pendientes. |
 | BL-05 · I3/I4 | Crear/cancelar plan no cambia patrimonio ni saldo virtual. Pagar compromiso de 80 genera/vincula un solo gasto de 80; retry devuelve resultado original. | I/E/M: 03.3 |
 | BL-06 · I2/I3 | Compromisos 80 y 70 comparten fondo elegible de 100: máximo 100 cubiertos, 50 sin cubrir. La reserva no puede reutilizarse para cada obligación. | U/I/E/M: 03.4 |
 | BL-07 · I1/I3 | Mostrar disponible negativo como déficit, nunca truncarlo a cero. Sin próximo ingreso, vencidos y vencimiento en día de cobro siguen la política aprobada. | U/I/E/M: 03.4 |

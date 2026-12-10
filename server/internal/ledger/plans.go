@@ -42,11 +42,12 @@ type PlanRevision struct {
 	Cancelled bool   `json:"cancelled"`
 }
 type PlanPayment struct {
-	EventID       string `json:"event_id"`
-	AmountMinor   string `json:"amount_minor"`
-	AccountID     string `json:"account_id"`
-	EffectiveDate string `json:"effective_date"`
-	CreatedAt     string `json:"created_at"`
+	EventID         string `json:"event_id"`
+	AmountMinor     string `json:"amount_minor"`
+	AccountID       string `json:"account_id"`
+	EffectiveDate   string `json:"effective_date"`
+	CreatedAt       string `json:"created_at"`
+	ReversalEventID string `json:"reversal_event_id"`
 }
 type Plan struct {
 	PlanInput
@@ -58,6 +59,7 @@ type Plan struct {
 	CancelledMinor string         `json:"cancelled_minor"`
 	Versions       []PlanRevision `json:"versions"`
 	Payments       []PlanPayment  `json:"payments"`
+	Collections    []PlanPayment  `json:"collections"`
 }
 
 // Read one consistent snapshot, including links and revisions.
@@ -94,7 +96,7 @@ func (s *Service) Plans() ([]Plan, error) {
 	return out, err
 }
 func readPlan(tx *sql.Tx, id string) (Plan, error) {
-	p := Plan{ID: id, Versions: []PlanRevision{}, Payments: []PlanPayment{}}
+	p := Plan{ID: id, Versions: []PlanRevision{}, Payments: []PlanPayment{}, Collections: []PlanPayment{}}
 	err := tx.QueryRow(`SELECT kind,currency FROM plans WHERE id=?`, id).Scan(&p.Kind, &p.Currency)
 	if err == sql.ErrNoRows {
 		return p, problem(404, "plan_not_found", "", "Plan no encontrado.")
@@ -102,7 +104,7 @@ func readPlan(tx *sql.Tx, id string) (Plan, error) {
 	if err != nil {
 		return p, err
 	}
-	rows, err := tx.Query(`SELECT id,description,amount,date,COALESCE(category_id,''),COALESCE(fund_id,''),COALESCE(account_id,''),cancelled,action,created_at FROM plan_versions WHERE plan_id=? ORDER BY sequence`, id)
+	rows, err := tx.Query(`SELECT v.id,description,amount,date,COALESCE(category_id,''),COALESCE(fund_id,''),COALESCE(account_id,''),cancelled,CASE WHEN pr.version_id IS NOT NULL OR cr.version_id IS NOT NULL THEN 'correction' WHEN c.version_id IS NOT NULL THEN 'collection' ELSE action END,v.created_at FROM plan_versions v LEFT JOIN plan_payment_reversals pr ON pr.version_id=v.id LEFT JOIN plan_collection_reversals cr ON cr.version_id=v.id LEFT JOIN plan_collections c ON c.version_id=v.id WHERE v.plan_id=? ORDER BY sequence`, id)
 	if err != nil {
 		return p, err
 	}
@@ -125,21 +127,31 @@ func readPlan(tx *sql.Tx, id string) (Plan, error) {
 	last := p.Versions[len(p.Versions)-1]
 	p.PlanInput = last.PlanInput
 	p.VersionID = last.ID
-	rows, err = tx.Query(`SELECT e.id,-l.amount,l.account_id,e.effective_date,p.created_at FROM plan_payments p JOIN events e ON e.id=p.event_id JOIN legs l ON l.event_id=e.id WHERE p.plan_id=? ORDER BY p.rowid`, id)
+	linkQuery := `SELECT e.id,-l.amount,l.account_id,e.effective_date,p.created_at,COALESCE(pr.reversal_event_id,'') FROM plan_payments p JOIN events e ON e.id=p.event_id JOIN legs l ON l.event_id=e.id LEFT JOIN plan_payment_reversals pr ON pr.event_id=e.id WHERE p.plan_id=? ORDER BY p.rowid`
+	if p.Kind == "expected_income" {
+		linkQuery = `SELECT e.id,l.amount,l.account_id,e.effective_date,p.created_at,COALESCE(pr.reversal_event_id,'') FROM plan_collections p JOIN events e ON e.id=p.event_id JOIN legs l ON l.event_id=e.id LEFT JOIN plan_collection_reversals pr ON pr.event_id=e.id WHERE p.plan_id=? ORDER BY p.rowid`
+	}
+	rows, err = tx.Query(linkQuery, id)
 	if err != nil {
 		return p, err
 	}
 	var executed int64
 	for rows.Next() {
 		var pay PlanPayment
-		if err := rows.Scan(&pay.EventID, &pay.AmountMinor, &pay.AccountID, &pay.EffectiveDate, &pay.CreatedAt); err != nil {
+		if err := rows.Scan(&pay.EventID, &pay.AmountMinor, &pay.AccountID, &pay.EffectiveDate, &pay.CreatedAt, &pay.ReversalEventID); err != nil {
 			rows.Close()
 			return p, err
 		}
 		n, _ := strconv.ParseInt(pay.AmountMinor, 10, 64)
 		// Payments are bounded by the plan total inside the same write transaction.
-		executed += n
-		p.Payments = append(p.Payments, pay)
+		if pay.ReversalEventID == "" {
+			executed += n
+		}
+		if p.Kind == "expected_income" {
+			p.Collections = append(p.Collections, pay)
+		} else {
+			p.Payments = append(p.Payments, pay)
+		}
 	}
 	err = rows.Err()
 	rows.Close()
@@ -309,7 +321,7 @@ func (s *Service) PayPlan(id string, in PlanPaymentInput, key string) (string, e
 			return err
 		}
 		if p.Kind != "commitment" {
-			return problem(422, "invalid_kind", "", "El cobro de esperados corresponde a MVP-04.1.")
+			return problem(422, "invalid_kind", "", "Para un ingreso esperado usa la operación de cobro, no la de pago.")
 		}
 		if err := validatePlan(tx, p.PlanInput); err != nil {
 			return err
@@ -330,6 +342,12 @@ func (s *Service) PayPlan(id string, in PlanPaymentInput, key string) (string, e
 			eventID = movementResult.eventID
 		}
 		var count int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM events WHERE reverses_event_id=?`, eventID).Scan(&count); err != nil {
+			return err
+		}
+		if count > 0 {
+			return problem(422, "event_reversed", "event_id", "El gasto ya fue revertido.")
+		}
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM plan_payments WHERE event_id=?`, eventID).Scan(&count); err != nil {
 			return err
 		}

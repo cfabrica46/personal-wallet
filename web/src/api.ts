@@ -1,6 +1,6 @@
 export type Settings = { timezone: string | null; today: string | null }
-export type Account = { id: string; name: string; currency: string; kind: string; liquidity: string; balance_minor: string }
-export type FinancialEvent = { id: string; kind: string; effective_date: string; created_at: string; amount_minor: string; currency: string; category_id: string; category_name: string; cycle_id: string; cycle_name: string }
+export type Account = { id: string; name: string; currency: string; kind: string; liquidity: string; balance_minor: string; archived: boolean }
+export type FinancialEvent = { id: string; kind: string; effective_date: string; created_at: string; amount_minor: string; currency: string; category_id: string; category_name: string; cycle_id: string; cycle_name: string; counterparty_account_id: string; counterparty_name: string }
 export type Cycle = { id: string; name: string; start_date: string; started_at: string; end_date: string }
 export type Planning = {
   cycles: Cycle[]

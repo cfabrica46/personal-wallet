@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"database/sql"
+	"math/big"
 	"regexp"
 	"strconv"
 	"strings"
@@ -165,64 +166,84 @@ type Account struct {
 	BalanceMinor string         `json:"balance_minor"`
 }
 
-const accountQuery = `SELECT a.id,a.name,a.currency,a.kind,a.liquidity,a.archived,
-	COALESCE(SUM(l.amount ORDER BY l.rowid),0)
-	FROM accounts a LEFT JOIN legs l ON l.account_id=a.id`
-
 func (s *Service) Accounts() ([]Account, error) {
-	rows, err := s.DB.Query(accountQuery + ` GROUP BY a.id ORDER BY a.created_at,a.id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []Account{}
-	for rows.Next() {
-		var a Account
-		if err := rows.Scan(&a.ID, &a.Name, &a.Currency, &a.Kind, &a.Liquidity, &a.Archived, &a.BalanceMinor); err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
+	var out []Account
+	err := s.InTx(func(tx *sql.Tx) error {
+		var err error
+		out, err = readAccounts(tx, "", "")
+		return err
+	})
+	return out, err
 }
 func (s *Service) Account(id string) (Account, error) {
 	var a Account
-	err := s.DB.QueryRow(accountQuery+` WHERE a.id=? GROUP BY a.id`, id).Scan(&a.ID, &a.Name, &a.Currency, &a.Kind, &a.Liquidity, &a.Archived, &a.BalanceMinor)
-	if err == sql.ErrNoRows {
-		return a, problem(404, "account_not_found", "", "Cuenta no encontrada.")
-	}
+	err := s.InTx(func(tx *sql.Tx) error {
+		out, err := readAccounts(tx, id, "")
+		if err != nil {
+			return err
+		}
+		if id == "" || len(out) == 0 {
+			return problem(404, "account_not_found", "", "Cuenta no encontrada.")
+		}
+		a = out[0]
+		return nil
+	})
 	return a, err
 }
 
 type Event struct {
-	ID            string `json:"id"`
-	Kind          string `json:"kind"`
-	EffectiveDate string `json:"effective_date"`
-	CreatedAt     string `json:"created_at"`
-	AmountMinor   string `json:"amount_minor"`
-	Currency      string `json:"currency"`
-	CategoryID    string `json:"category_id"`
-	CategoryName  string `json:"category_name"`
-	CycleID       string `json:"cycle_id"`
-	CycleName     string `json:"cycle_name"`
+	ID                    string     `json:"id"`
+	Kind                  string     `json:"kind"`
+	EffectiveDate         string     `json:"effective_date"`
+	CreatedAt             string     `json:"created_at"`
+	AmountMinor           string     `json:"amount_minor"`
+	Currency              string     `json:"currency"`
+	CategoryID            string     `json:"category_id"`
+	CategoryName          string     `json:"category_name"`
+	CycleID               string     `json:"cycle_id"`
+	CycleName             string     `json:"cycle_name"`
+	CounterpartyAccountID string     `json:"counterparty_account_id"`
+	CounterpartyName      string     `json:"counterparty_name"`
+	Legs                  []EventLeg `json:"legs"`
+	Reason                string     `json:"reason"`
+	ReversesEventID       string     `json:"reverses_event_id"`
+	ReversedByEventID     string     `json:"reversed_by_event_id"`
+	OpeningEventID        string     `json:"opening_event_id"`
+	AdjustmentEventIDs    []string   `json:"adjustment_event_ids"`
+	TransactionRate       string     `json:"transaction_rate,omitempty"`
+	EffectiveRate         string     `json:"effective_rate,omitempty"`
+	RateUnit              string     `json:"rate_unit,omitempty"`
 }
 
 func (s *Service) Events(id string) ([]Event, error) {
 	if _, err := s.Account(id); err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.Query(`SELECT e.id,e.kind,e.effective_date,e.created_at,CAST(l.amount AS TEXT),l.currency,COALESCE(e.category_id,''),COALESCE(c.name,''),COALESCE(ce.cycle_id,''),COALESCE(bc.name,'') FROM events e JOIN legs l ON l.event_id=e.id LEFT JOIN categories c ON c.id=e.category_id LEFT JOIN cycle_events ce ON ce.event_id=e.id LEFT JOIN budget_cycles bc ON bc.id=ce.cycle_id WHERE l.account_id=? ORDER BY e.effective_date,e.created_at,e.id`, id)
+	history, err := s.GlobalEvents(EventFilter{AccountID: id})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Event{}
-	for rows.Next() {
-		var e Event
-		if err := rows.Scan(&e.ID, &e.Kind, &e.EffectiveDate, &e.CreatedAt, &e.AmountMinor, &e.Currency, &e.CategoryID, &e.CategoryName, &e.CycleID, &e.CycleName); err != nil {
-			return nil, err
+	for _, v := range history {
+		e := Event{
+			ID: v.ID, Kind: v.Kind, EffectiveDate: v.EffectiveDate, CreatedAt: v.CreatedAt,
+			CategoryID: v.CategoryID, CategoryName: v.CategoryName, CycleID: v.CycleID, CycleName: v.CycleName,
+			Legs: v.Legs, Reason: v.Reason, ReversesEventID: v.ReversesEventID,
+			ReversedByEventID: v.ReversedByEventID, OpeningEventID: v.OpeningEventID, AdjustmentEventIDs: v.AdjustmentEventIDs,
+			TransactionRate: v.TransactionRate, EffectiveRate: v.EffectiveRate, RateUnit: v.RateUnit,
 		}
+		var amount big.Int
+		for _, l := range v.Legs {
+			if l.AccountID == id {
+				n, _ := new(big.Int).SetString(l.AmountMinor, 10)
+				amount.Add(&amount, n)
+				e.Currency = string(l.Currency)
+			} else {
+				e.CounterpartyAccountID, e.CounterpartyName = l.AccountID, l.AccountName
+			}
+		}
+		e.AmountMinor = amount.String()
 		out = append(out, e)
 	}
-	return out, rows.Err()
+	return out, nil
 }

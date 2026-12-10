@@ -1,5 +1,103 @@
 # Arquitectura implementada — cuentas físicas y virtuales
 
+## MVP-04 · Cobros y reparto backend/API/SQLite
+
+[Contrato](specs/income-distribution.md). Sin frontend nuevo, por cambio de
+secuencia aprobado; no cambia stack/dos libros ni requiere ADR nuevo.
+
+- `httpapi/income_distribution.go` conserva guards y JSON estricto. Cobros,
+  reglas y confirmaciones usan `recordOnce` y el lock transaccional existente.
+- `ledger/collections.go`: `CollectPlan` registra mediante `recordMovementTx`
+  o vincula un ingreso completo; evento/revisión/vínculo/resultado son atómicos.
+  La revisión durable identifica el vínculo inmutable que devuelve event_id.
+  Si esa lectura de respuesta falla tras commit, retry conserva ambos IDs.
+  `plans.go` expone collections aparte de payments y deriva ejecución/remanente.
+- `income_rules.go`: versiones inmutables con extremos derivados, validación
+  de prioridades y suma porcentual en cada frontera de vigencia; moneda fija
+  por identidad y revisión observada. No interpreta reglas legacy.
+- `income_distribution.go`: fijos ordenados y porcentajes de base común.
+  `projectWalletWithContributions` alimenta la proyección mediante SELECT y
+  `json_each`, sin insertar/eliminar filas temporales ni writes al previsualizar.
+  Se usan enteros exactos, también al transportar las propuestas internas.
+- El digest SHA-256 vincula propuesta/estado de billetera; no es autenticación.
+  Confirmación recalcula bajo lock, persiste snapshot y operaciones positivas
+  con vínculos a versiones. Un reparto por ingreso; retry devuelve su ID.
+  virtual_operations.event_id conserva semántica exclusiva de gasto.
+- `corrections.go` mantiene cobro/reversa/revisión y bloquea ingreso repartido
+  o esperado cerrado; no libera propósitos automáticamente. Las lecturas de
+  liquidez y archivo de cuentas usan los estados derivados actualizados.
+- Migración 0011 añade seis tablas append-only sin alterar tablas legacy ni
+  fingerprints/resultados previos. Inventory de recovery: estas seis tablas,
+  snapshots, planning_writes, operaciones/wallet_order y resultados durables.
+  Upgrade/reopen no equivale a export/restauración.
+
+Verificación: servicios/HTTP/SQLite y smoke del ejecutable real con IP/localhost,
+respuesta descartada/retry y reinicio; no browser E2E nuevo ni UI integrada.
+
+## MVP-01 · Cierre backend/API/SQLite (sin UI nueva)
+
+Contrato: [Tracker backend](specs/tracker-backend.md). `httpapi/tracker.go`
+registra conversiones, correcciones, metadata/archivo, historial y reportes;
+conserva el guard Host/Origin y JSON estricto. Mutaciones usan `recordOnce`
+antes de validaciones mutables, con discriminante de operación y `BEGIN IMMEDIATE`.
+
+- `conversions.go`: un evento/tres legs (fee cero omite su leg), validación de
+  ambas aperturas/cierres y proyección de propósitos en ambas monedas.
+- `corrections.go`: espeja legs físicas y entradas virtuales en la misma
+  transacción. El ledger firmado `allocation_entries` representa la devolución
+  al propósito, conservando `wallet_order` y cierres anteriores. Ajustes apuntan
+  a la apertura mediante `opening_adjustments`, sin usar el vínculo único de reversa.
+- `plan_payment_reversals` conserva pago/reversa/revisión; `readPlan` excluye el
+  pago corregido solo del ejecutado actual, no de la historia. La revisión usa
+  el storage action `edit` existente; la API lo identifica como `correction`
+  por su vínculo explícito, sin reconstruir tablas legacy. Planes cerrados bloquean
+  reversas. `PayPlan` rechaza gastos ya revertidos.
+- `account_lifecycle.go`: edición/archivo y snapshot append-only de cada cambio,
+  resultado durable mediante `planning_writes`. Archivo comprueba saldo exacto,
+  última referencia de planes abiertos, esperados y conciliaciones legacy abiertos
+  bajo el mismo lock (sin implementar conciliación).
+  Las versiones empiezan con la primera edición/archivo; no inventan metadata previa.
+- `reporting.go`: lecturas en una instantánea, un evento con todas sus legs;
+  `Events` mantiene DTO local con importe neto y campos nuevos aditivos.
+  `big.Int` agrega saldos, flujos y correcciones sin `SUM` SQLite ni floats.
+  Los reportes usan saldo al corte y metadata actual, no clasificación histórica.
+- 0010 agrega tablas/índices/triggers y la vista `financial_effects`; mensual y
+  periodos reutilizan esta interpretación para BL-04. No se excluye el original
+  por estar revertido. Sin cambios a hashes/resultados anteriores.
+
+Lecturas Wallet/Liquidity permiten sobreasignación originada en ajustes y
+devuelven `overallocated`/Sin asignar negativo, sin permitir fondos negativos.
+Escrituras ordinarias conservan cierres estrictos: una discrepancia histórica
+requiere resolución explícita en el primer cierre afectado, no solo dinero hoy.
+La UI anterior no incorpora todavía el aviso específico ni controles nuevos.
+No nuevo ADR ni dependencias; recuperación futura debe incluir las tres tablas
+nuevas, `planning_writes`, entradas firmadas y resultados. Upgrade/reopen no es restore.
+
+## MVP-01 · Transferencias físicas de igual moneda
+
+`TransferPanel` → resumen/confirmación → `POST /api/transfers` → `Transfer` →
+`recordOnce` / `BEGIN IMMEDIATE`: valida dos cuentas activas distintas, moneda,
+importe y fecha de ambas aperturas; inserta evento `transfer`, atribución de
+ciclo automática y legs `source`/`destination`. `checkDailyCloses` comprueba
+ambas cuentas antes de guardar el resultado durable y hacer commit.
+`account_id` del resultado idempotente referencia el origen, reutilizando el
+contrato de resultados de eventos; payload con discriminante `operation` evita
+colisiones con otras operaciones. No migración ni dependencia nuevas.
+
+No se escriben operaciones virtuales: cada fecha tiene cambio patrimonial neto
+cero por moneda, incluso si todo está asignado. Fondos y Sin asignar no cambian;
+el reporte de liquidez sí refleja el traslado entre clases líquida/reservada.
+`Events` conserva el mismo evento en los dos historiales con el signo local.
+El incremento backend posterior agrega legs/roles y contraparte sin duplicar
+una conversión por su fee.
+
+La UI guarda key/body antes de enviar, congela un intento incierto y lo recupera
+en la misma pestaña tras reload. Un rechazo restaura edición con campos intactos;
+éxito con lectura fallida conserva confirmación y reintenta solo GET. El resumen
+no escribe. Sin cambios al modelo de dos libros/ADRs ni ejecución bancaria.
+El inventario de recuperación ya incluye eventos/legs y resultados; reapertura
+y retry no equivalen a backup/restore.
+
 ## MVP-03.4 · Liquidez conservadora
 
 `LiquidityPanel` → `GET /api/liquidity?currency=…` → `Liquidity` → `InTx`:
