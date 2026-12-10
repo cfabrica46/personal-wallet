@@ -1,9 +1,6 @@
 # MVP-01 — cierre backend/API/SQLite
 
-Contrato aprobado por el owner en esta sesión (2026-12-08). Modalidad B,
-C3/U2/R3: múltiples módulos, historia financiera e integración de presupuestos.
-Aprendizaje: hecho ejecutado, efecto correctivo y saldo a fecha de corte.
-No autoriza UI, commits, publicación ni datos reales.
+Contrato backend aprobado el 2026-12-08.
 
 ## Alcance y secuencia
 
@@ -15,7 +12,7 @@ No autoriza UI, commits, publicación ni datos reales.
 5. Historial global filtrable y reportes por moneda con saldo al corte.
 6. BL-04 backend: efectos de reversas de gastos en mes/ciclo/semana/weekend.
 
-Fuentes: [dominio](domain.md) I1–I9 y §4–4b; [Tracker](financial-tracker.md)
+Fuentes: [dominio](../DOMAIN.md) I1–I9 y §4–4b; [Tracker](financial-tracker.md)
 FT-01–12; [presupuestos](budget-liquidity.md) BL-04.
 
 ## Reglas acordadas
@@ -101,23 +98,83 @@ Las escrituras ordinarias exigen cierres válidos en toda la historia: una
 corrección que origine déficit histórico requiere resolución explícita en ese
 cierre (por ejemplo, liberación fechada), no solo un ingreso posterior.
 
-## Evidencia
-
-- Go: `go test -race -count=1 ./...`, build/vet/mod verify y gofmt.
-- `ledger/tracker_backend_test.go`: conversiones ambos sentidos/fee cero y
-  exacto, tasas half-even/MaxInt64, cierres posteriores, moneda/fechas/Lima,
-  cobertura virtual, AC14/15 y BL-04 mensual/ciclo/semana/weekend, planes
-  parciales/cerrados, archivo/referencias, totales >int64, rollback inducido,
-  concurrencia entre handles y reopen/retry.
-- `httpapi/tracker_test.go`: mutaciones/lecturas reales sobre SQLite sintética,
-  JSON/keys/filtros inválidos y Host/Origin hostil sin escrituras.
-- `sqlite/tracker_test.go`: upgrade desde 0009 preserva hashes/IDs/replay de
-  movimientos y transferencias, foreign keys/integrity y nuevos triggers.
-- E2E heredado: 28/28 Chromium, sin UI financiera nueva. No equivale a un E2E
-  de conversiones/correcciones ni a aceptación owner o backup/restore.
-
 ## Exclusiones
 
 UI nueva, reembolsos reales, reversas parciales, corrección de planes cerrados,
 recategorización, distribución MVP-04, conciliación/export/restore MVP-05.
-Solo datos sintéticos. Aceptación manual del owner pendiente.
+
+## Validación por API
+
+Desde `server/`, con **nombre de base sintética nuevo** (no borrar otra base):
+
+```sh
+go run ./cmd/wallet -db synthetic-backend-mvp01.db -dev
+```
+
+Base API: **http://127.0.0.1:8787/api**; alias **http://localhost:8787/api**.
+`-dev` permite arrancar sin compilado estático; no requiere frontend para estas
+peticiones API (también habilita el origen Vite exacto documentado). En otra terminal,
+estos helpers necesitan `curl` y Python 3 (solo biblioteca estándar para extraer IDs):
+
+```sh
+BASE=http://127.0.0.1:8787
+api() {
+  curl --fail-with-body --silent --show-error -X "$1" "$BASE$2" \
+    -H 'Content-Type: application/json' -H "Idempotency-Key: $3" --data "$4"
+}
+field() {
+  python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"
+}
+api PUT /api/settings setup '{"timezone":"UTC"}'
+USD=$(api POST /api/accounts open-usd '{"name":"USD demo backend","currency":"USD","kind":"cash","liquidity":"liquid","opening":{"amount_minor":"100000","effective_date":"2026-01-01"}}' | field account_id)
+PEN_RESULT=$(api POST /api/accounts open-pen '{"name":"PEN demo backend","currency":"PEN","kind":"cash","liquidity":"liquid","opening":{"amount_minor":"0","effective_date":"2026-01-01"}}')
+PEN=$(printf '%s' "$PEN_RESULT" | field account_id)
+OPENING=$(printf '%s' "$PEN_RESULT" | field opening_event_id)
+CONVERSION_BODY="{\"source_account_id\":\"$USD\",\"destination_account_id\":\"$PEN\",\"source_currency\":\"USD\",\"destination_currency\":\"PEN\",\"source_amount_minor\":\"20000\",\"destination_amount_minor\":\"74000\",\"source_fee_minor\":\"200\",\"effective_date\":\"2026-01-02\"}"
+CONVERSION=$(api POST /api/conversions conversion "$CONVERSION_BODY" | field event_id)
+curl --fail-with-body --silent "$BASE/api/accounts"
+curl --fail-with-body --silent "$BASE/api/events/$CONVERSION"
+```
+
+Esperado: USD **79800**, PEN **74000** minor units; un evento, tres legs con roles
+source/destination/fee, tasas **3.7000/3.6634 PEN/USD**. Sin ingreso ordinario.
+Repetir `api POST /api/conversions conversion "$CONVERSION_BODY"` devuelve el mismo
+`event_id`, sin duplicación.
+
+```sh
+api POST "/api/events/$CONVERSION/reversals" reverse-conversion '{"reason":"Registro equivocado demo","effective_date":"2026-02-01"}'
+curl --fail-with-body --silent "$BASE/api/reports?from=2026-01-01&to=2026-01-31"
+curl --fail-with-body --silent "$BASE/api/reports?from=2026-02-01&to=2026-02-28"
+api POST "/api/events/$OPENING/adjustments" adjust-opening '{"reason":"Apertura incompleta demo","effective_date":"2026-01-01","currency":"PEN","delta_minor":"10000"}'
+CAT=$(api POST /api/categories expense-category '{"name":"Servicio backend demo","kind":"expense"}' | field category_id)
+EXPENSE=$(api POST "/api/accounts/$PEN/events" expense "{\"kind\":\"expense\",\"currency\":\"PEN\",\"amount_minor\":\"3000\",\"effective_date\":\"2026-01-03\",\"category_id\":\"$CAT\"}" | field event_id)
+api POST "/api/events/$EXPENSE/reversals" reverse-expense '{"reason":"Gasto duplicado demo","effective_date":"2026-02-02"}'
+curl --fail-with-body --silent "$BASE/api/budgets?currency=PEN&month=2026-01"
+curl --fail-with-body --silent "$BASE/api/budgets?currency=PEN&month=2026-02"
+curl --fail-with-body --silent "$BASE/api/events?account_id=$PEN&category_id=$CAT"
+```
+
+Antes del ajuste, reporte enero conserva USD **79800**, fee ordinaria **200**;
+febrero muestra USD **100000**, PEN **0**, corrección de fee **−200**.
+Tras ajuste/gasto/reversa: PEN actual **10000**, apertura original intacta;
+categoría enero consumido **3000**, febrero **−3000**. Historial filtrado contiene
+original y reversa enlazados, nunca los borra.
+
+```sh
+INCOME_CAT=$(api POST /api/categories income-category '{"name":"Cobro backend demo","kind":"income"}' | field category_id)
+api POST "/api/accounts/$USD/events" income "{\"kind\":\"income\",\"currency\":\"USD\",\"amount_minor\":\"1000\",\"effective_date\":\"2026-03-01\",\"category_id\":\"$INCOME_CAT\"}"
+api PATCH "/api/accounts/$PEN" edit-account '{"name":"PEN backend renombrada","kind":"savings","liquidity":"reserved"}'
+api POST "/api/events/$OPENING/adjustments" empty-account '{"reason":"Ajuste ficticio para verificar archivo","effective_date":"2026-02-03","currency":"PEN","delta_minor":"-10000"}'
+api POST "/api/accounts/$PEN/archive" archive-account '{}'
+curl --fail-with-body --silent "$BASE/api/accounts/$PEN/versions"
+curl --fail-with-body --silent "$BASE/api/reports?to=2026-03-31"
+```
+
+Esperado: USD **101000**; PEN **0**, archivada, versiones de edición/archivo
+consultables. El reporte conserva la cuenta y la historia. Un ingreso USD con
+categoría de gasto debe dar 422 `category_kind_mismatch`; intentar otro movimiento
+PEN archivado da 422 `account_archived`. Una segunda reversa con **key distinta**
+da 409 `already_reversed`; misma key/body reproduce el resultado original.
+Rango invertido o tipo desconocido en filtros da 422. Moneda en PATCH se rechaza.
+Reiniciar el backend con la misma base y repetir las consultas: saldos/vínculos/
+categorías/archivo conservados.

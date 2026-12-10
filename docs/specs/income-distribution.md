@@ -1,11 +1,8 @@
 # MVP-04 · Cobros y distribución de ingresos
 
-Estado: contrato backend aprobado al solicitar implementación de 04.1–04.3,
-2026-12-08. Backend/API/SQLite implementado; aceptación owner pendiente. Modalidad B.
 03.3 aporta planes `expected_income` versionados; 04.1 añade su cobro.
-Fuentes: [dominio §5](domain.md), [MVP-03](budget-liquidity.md),
-[billetera](patrimonial-wallet.md) y [hoja de ruta](../IMPLEMENTATION_ROADMAP.md).
-El contrato siguiente sustituye el algoritmo provisional para este incremento.
+Fuentes: [dominio §5](../DOMAIN.md), [MVP-03](budget-liquidity.md),
+[billetera](patrimonial-wallet.md) y [hoja de ruta](../ROADMAP.md).
 
 ## Contrato backend aprobado — 2026-12-08
 
@@ -28,7 +25,7 @@ El contrato siguiente sustituye el algoritmo provisional para este incremento.
 - Una confirmación por ingreso ordinario no revertido, esperado o extraordinario;
   no conversiones/aperturas. Aportes con fecha del ingreso, sin excederlo y con
   cobertura en todos los cierres físicos/virtuales, incluidos cierres de ciclo
-  persistidos. Insuficiencia no reduce la propuesta silenciosamente.
+  persistidos. Insuficiencia no reduce la propuesta silenciosamente. El preview muestra también líneas de importe cero.
 - Preview de solo lectura, sin aportes persistidos; snapshot/digest distinto de
   Idempotency-Key. Confirmación recalcula dentro de transacción; si cambia el
   snapshot, responde stale_preview y exige revisar otra propuesta.
@@ -70,11 +67,9 @@ cotizaciones, transferencias bancarias ni reglas entre monedas.
   otra vez y nueva confirmación, no aceptar silenciosamente otro resultado.
   Reintentar confirmación exitosa devuelve el reparto original.
 
-## Criterios de aceptación y evidencia backend
+## Criterios de aceptación
 
-U = dominio; I = SQLite/API; E = navegador; M = owner. Las columnas históricas
-indican la estrategia original. U/I implementadas abajo; E pospuesto por el
-owner, M pendiente. No inferir aceptación humana de la evidencia automática.
+U = dominio; I = SQLite/API; E = navegador; M = owner.
 
 | ID / invariantes | Resultado exigido | Verificación prevista |
 |---|---|---|
@@ -115,39 +110,125 @@ GET distributions devuelve snapshots ejecutados, nunca recalculados con reglas
 actuales. El digest también considera estado financiero/metadata de la billetera;
 puede invalidarse conservadoramente aunque los importes de líneas coincidan.
 
-Se reutilizan `recordMovementTx`, `recordOnce` y operaciones
-virtuales; ningún segundo ledger de ingresos. Migración 0011 añade
-`plan_collections`, `plan_collection_reversals`, `income_rules`,
-`income_rule_versions`, `income_distributions`, `income_distribution_lines`.
-La tabla
-legacy `expected_incomes` se conserva pero no es el objeto expuesto actualmente;
-su vínculo único no representa varios cobros.
-Las tablas legacy rules/distributions/lines se conservan sin reinterpretarlas;
-se impide repartir/revertir un ingreso que ya tenga reparto legacy confirmado.
-No reparto parcial repetible. Snapshots incluyen líneas cero, mientras solo
-las líneas positivas crean operaciones virtuales. Sus vínculos de distribución
-están en income_distribution_lines; virtual_operations.event_id sigue reservado
-al gasto, sin debilitar sus CHECK. Los resultados usan planning_writes:
-el cobro resuelve event_id desde su vínculo inmutable a la revisión durable,
-también en replay, sin cambiar hashes ni contrato de idempotencia anteriores.
+Un reparto conserva todas las líneas del snapshot, incluso cero; solo las positivas crean operaciones virtuales. Se respetan los repartos legacy confirmados y los IDs originales en replay.
 
-`money.PercentFloor` ahora devuelve error para moneda no admitida, dinero
-negativo o porcentaje fuera de 0..10000; multiplicación exacta con big.Int.
+## Validación por API
 
-## Validación y aprendizaje
+Desde `server/`, elegir **un nombre de base sintética nuevo**, sin borrar otra:
 
-Manual API disponible: esperado → cobro → preview sin cambios de patrimonio virtual
-→ confirmar → consultar aportes/versiones → cambiar regla → comprobar histórico.
-Checklist reproducible en README; aceptación owner pendiente.
-Automatización: `ledger/income_distribution_test.go` cubre ID-01–07,
-parciales/vínculos/correcciones, límites, base común, vigencias, insuficiencia
-histórica, cierres, rollback, concurrencia y reopen/retry;
-`httpapi/income_distribution_test.go` cubre JSON/key/Host/Origin y rutas;
-`sqlite/income_distribution_test.go` upgrade desde 0010 conserva planes/hashes/
-replay e integridad. `cmd/wallet/income_smoke_test.go` construye y ejecuta el
-binario real, usa loopback IP/localhost sin frontend, descarta la respuesta de
-confirmación, reintenta y reinicia con SQLite sintética. No simula corte de red
-real ni sustituye E2E de navegador. Browser pospuesto junto al frontend.
-Aprendizaje: seguir por separado
-el ingreso físico y la asignación virtual; diagnosticar con fecha de cobro,
-versión aplicada, base porcentual y cierres, no solo con la regla actual.
+```sh
+go run ./cmd/wallet -db synthetic-income-04-demo.db -dev
+```
+
+Base API **http://127.0.0.1:8787/api**, alias **http://localhost:8787/api**.
+No requiere frontend ni npm; `-dev` permite arrancar sin UI compilada.
+En otra terminal, ejecutar Python 3 (solo biblioteca estándar). Si se repite
+el recorrido completo, usar otra base nueva; no borrar bases ni cambiar keys
+para resolver resultados inciertos.
+
+```python
+import json
+import urllib.request
+import urllib.error
+
+BASE = "http://127.0.0.1:8787"
+
+def api(method, path, body=None, key="", status=200):
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(BASE + path, data=data, method=method,
+        headers={"Content-Type": "application/json", "Idempotency-Key": key})
+    try:
+        response = urllib.request.urlopen(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        result = json.load(response)
+        assert response.status == status, (path, response.status, result)
+        return result
+
+api("PUT", "/api/settings", {"timezone": "UTC"}, "m04-setup")
+a = api("POST", "/api/accounts", {
+    "name": "Caja MVP04 demo", "currency": "PEN", "kind": "cash",
+    "liquidity": "liquid",
+    "opening": {"amount_minor": "0", "effective_date": "2026-01-01"}
+}, "m04-account", 201)["account_id"]
+fund = api("POST", "/api/funds", {
+    "name": "Ahorro MVP04 demo", "currency": "PEN", "purpose": "saving"
+}, "m04-fund", 201)["fund_id"]
+p = api("POST", "/api/plans", {
+    "kind": "expected_income", "currency": "PEN", "description": "Cobro demo",
+    "amount_minor": "10000", "date": "2026-01-02", "account_id": a
+}, "m04-plan", 201)["id"]
+movement = {"kind": "income", "currency": "PEN",
+            "amount_minor": "4000", "effective_date": "2026-01-02"}
+collect = {"version_id": p, "account_id": a, "movement": movement}
+c = api("POST", f"/api/plans/{p}/collections", collect, "m04-collect", 201)
+assert api("POST", f"/api/plans/{p}/collections",
+           collect, "m04-collect", 201) == c
+plan = next(x for x in api("GET", "/api/plans") if x["id"] == p)
+assert (plan["executed_minor"], plan["remaining_minor"]) == ("4000", "6000")
+assert plan["date"] == "2026-01-02" and not plan["payments"]
+print("1. Cobro parcial: ingreso unico 4000; esperado pendiente 6000.")
+
+fixed = {"name": "Fijo demo", "currency": "PEN", "fund_id": fund,
+         "kind": "fixed", "amount_minor": "800", "percent_bp": 0,
+         "priority": 1, "effective_from": "2026-01-01", "enabled": True}
+rule = api("POST", "/api/income-rules", fixed, "m04-fixed", 201)["id"]
+for priority in (2, 3):
+    api("POST", "/api/income-rules", {
+        "name": f"Porcentaje demo {priority}", "currency": "PEN", "fund_id": fund,
+        "kind": "percent", "amount_minor": "", "percent_bp": 5000,
+        "priority": priority, "effective_from": "2026-01-01", "enabled": True
+    }, f"m04-percent-{priority}", 201)
+wallet_before = api("GET", "/api/wallet/PEN")
+preview = api("POST", f"/api/incomes/{c['event_id']}/preview", {})
+assert [x["amount_minor"] for x in preview["lines"]] == ["800", "1600", "1600"]
+assert preview["executable"] and preview["unassigned_minor"] == "0"
+assert api("GET", "/api/wallet/PEN") == wallet_before
+confirmation = {"preview_token": preview["preview_token"]}
+d = api("POST", f"/api/incomes/{c['event_id']}/distribution",
+        confirmation, "m04-confirm", 201)["id"]
+assert api("POST", f"/api/incomes/{c['event_id']}/distribution",
+           confirmation, "m04-confirm", 201)["id"] == d
+original = api("GET", f"/api/distributions/{d}")
+wallet = api("GET", "/api/wallet/PEN")
+assert wallet["physical_minor"] == "4000" and wallet["unassigned_minor"] == "0"
+print("2. Preview sin cambios; reparto unico 800/1600/1600; fisico 4000.")
+
+income = api("POST", f"/api/accounts/{a}/events", {
+    "kind": "income", "currency": "PEN",
+    "amount_minor": "6000", "effective_date": "2026-01-03"
+}, "m04-existing", 201)["event_id"]
+api("POST", f"/api/plans/{p}/collections", {
+    "version_id": c["version_id"], "event_id": income
+}, "m04-link", 201)
+wallet = api("GET", "/api/wallet/PEN")
+assert wallet["physical_minor"] == "10000" and wallet["unassigned_minor"] == "6000"
+old_preview = api("POST", f"/api/incomes/{income}/preview", {})
+api("POST", f"/api/income-rules/{rule}", dict(fixed,
+    version_id=rule, amount_minor="1200", effective_from="2026-01-03"
+), "m04-edit-rule", 201)
+error = api("POST", f"/api/incomes/{income}/distribution", {
+    "preview_token": old_preview["preview_token"]
+}, "m04-stale", 409)
+assert error["error"]["code"] == "stale_preview"
+fresh = api("POST", f"/api/incomes/{income}/preview", {})
+assert [x["amount_minor"] for x in fresh["lines"]] == ["1200", "2400", "2400"]
+assert api("GET", f"/api/distributions/{d}") == original
+error = api("POST", f"/api/events/{c['event_id']}/reversals", {
+    "reason": "Correccion sintetica", "effective_date": "2026-01-03"
+}, "m04-block-reversal", 409)
+assert error["error"]["code"] == "distributed_income"
+print("3. Vinculo sin duplicar; regla nueva 1200/2400/2400; historico intacto.")
+print("4. Preview obsoleto y reversa repartida rechazados sin aportes nuevos.")
+print("Reparto para revisar tras reinicio:", d)
+print("Historial:", BASE + "/api/distributions")
+```
+
+Esperado: cuatro mensajes numerados sin errores; importes en unidades menores.
+El segundo ingreso queda **sin confirmar reparto**: solo existe el primero;
+patrimonio 10000, fondo 4000, Sin asignar 6000. Consultar
+`http://localhost:8787/api/plans` y `/api/distributions`: esperado completado,
+dos cobros y snapshot original. Detener/reiniciar backend con el mismo comando
+y consultar de nuevo: IDs, saldos y snapshots deben persistir. No repetir todo
+el script sobre esa base (la edición ya cambió el preview).

@@ -1,9 +1,10 @@
 # MVP-05 · Conciliación, recuperación y cierre
 
-Estado: base de desarrollo, 2026-12-08. No implementado. Modalidad B.
-Fuentes: [dominio §§4/7/9](domain.md), [Tracker](financial-tracker.md),
+Base de discusión; decisiones abiertas. La implementación requiere autorización explícita.
+
+Fuentes: [dominio §§4/7/9](../DOMAIN.md), [Tracker](financial-tracker.md),
 [ADR-0002](../adr/0002-ledger-model.md) y
-[hoja de ruta](../IMPLEMENTATION_ROADMAP.md).
+[hoja de ruta](../ROADMAP.md).
 
 ## Objetivo y límites
 
@@ -40,11 +41,11 @@ El inventario se mantiene desde el primer tramo de MVP-03:
 |---|---|
 | Configuración | Timezone, periodos, buffers y versiones/vigencias que se acuerden. |
 | Ledger físico | Cuentas/metadatos/ciclo de vida, eventos, legs, fechas, motivos y vínculos correctivos. |
-| Ledger virtual | Fondos, grupos, metas, operaciones y procedencia legacy; los cierres derivados se reconstruyen sin duplicarlos. |
-| Planificación | Categorías, presupuestos/vigencias, compromisos e ingresos esperados con estados y cobros/pagos vinculados. |
+| Ledger virtual | Fondos, grupos, metas, operaciones y procedencia legacy; preservar el orden virtual y los cierres de ciclo ejecutados; reconstruir solo cierres derivados sin duplicarlos. |
+| Planificación | Categorías, presupuestos/vigencias, compromisos e ingresos esperados con revisiones, cobros/pagos y sus reversas vinculadas. Conservar atribuciones de ciclo, calendarios y límites versionados. |
 | Distribución | Reglas/versiones, repartos, líneas y snapshot que explica cada aporte ejecutado. |
 | Conciliación | Observaciones, cortes, comparaciones, resoluciones y ajustes/notas vinculados. |
-| Continuidad | IDs, claves, payloads normalizados y resultados de idempotencia necesarios para replay seguro. |
+| Continuidad | IDs, claves, payloads normalizados, sus hashes y resultados de idempotencia necesarios para replay seguro. |
 
 Export abierto y versionado desde una vista consistente del estado; preservar
 enteros exactos, referencias y timestamps. No exportar credenciales, logs,
@@ -79,15 +80,9 @@ U = dominio; I = SQLite/API/proceso; E = navegador; M = owner. No ejecutadas aú
 | RR-07 · I2/I4/I6 | Reconstruir cierres mensuales tras restore no duplica Sobrante. Comparar por moneda y propósito, no solo saldo patrimonial global. | U/I/E/M |
 | RR-08 · I1–I9 | Planificar → cobrar → distribuir → pagar → conciliar → exportar/restaurar produce estados equivalentes verificables. Datos sintéticos, incluyendo PEN/USD y corrección retroactiva. | I/E/M integrado |
 
-## Validación y aprendizaje
+## Prueba de restauración
 
 Preparar base sintética descartable con actividades 03/04, ajustes y operaciones
 legacy soportadas. Exportar sin borrar origen; restaurar en ruta nueva vacía y
-comparar el inventario anterior. Conservar origen hasta aceptación del owner.
+comparar el inventario anterior, incluido el replay tras reiniciar. Conservar origen hasta aceptación del owner.
 Close/reopen, build y export exitoso no prueban restauración ni crash durability.
-
-Entregar comandos concretos cuando exista interfaz; ejecutar antes el E2E
-de los modos README y controles negativos financieros/de origen. No usar
-la sesión manual del owner como primer ensayo. Aprendizaje: reconstruir
-la diferencia desde el corte y explicar cómo una corrección cambia el informe
-sin borrar la historia; verificar replay después de restaurar.

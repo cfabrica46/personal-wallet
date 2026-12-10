@@ -1,11 +1,6 @@
 # MVP-03 · Presupuestos y liquidez
 
-Estado: 03.1–03.4 aprobados e implementados, 2026-12-08.
-03.2/03.3 aceptados por el owner; aceptación manual de 03.1 pendiente.
-03.4 sin aceptación manual todavía. Cada contrato aprobado delimita su tramo;
-no autoriza futuras entregas. Modalidad B.
-Fuentes: [dominio](domain.md), [MVP](mvp.md),
-[Tracker](financial-tracker.md) y [hoja de ruta](../IMPLEMENTATION_ROADMAP.md).
+Reglas compartidas: [dominio](../DOMAIN.md). Integración de BL-04: [Tracker backend](tracker-backend.md).
 
 ## Objetivo y límites
 
@@ -31,32 +26,16 @@ No completar implícitamente todo el backlog de MVP-01.
    cobertura de obligaciones, buffer y disponible o déficit por moneda.
    Cada reserva puede cubrirse una sola vez; no atribuir sin asignar a un banco.
 
-## Decisiones necesarias antes de cada tramo
-
-| Tramo | Propuesta o alternativas pendientes | Condición de salida |
-|---|---|---|
-| 03.1 | Aprobado: categoría opcional, límite explícito por mes/moneda sin repetición, versiones de límite, renombrado y archivo sin borrar historia, exceso con aviso. | Contrato abajo; implementación y validación en STATUS. Aceptación manual pendiente. |
-| 03.2 | Aprobado: ciclo manual, cierre de fondos al abrir el siguiente, atribución inmutable, controles de ciclo/semana/weekend coexistentes y calendario versionado. | Implementado y aceptado por el owner. Evidencia en STATUS. |
-| 03.3 | Aprobado: pagos parciales, gasto completo para un compromiso, modificaciones auditables y cancelación del remanente. Esperados sin cobro en este tramo. | Implementado y aceptado por el owner. Cobro se resolverá en 04.1 sobre el mismo plan. |
-| 03.4 | Aprobado: cuentas líquidas menos todos los fondos protegidos, cobertura única por vencimiento/creación, horizonte inclusivo/vencidos y buffer versionado. | Implementado; pruebas en evidencia abajo. Aceptación manual pendiente. Cobros parciales se resolverán en 04.1. |
-
-El contrato 03.4 sustituye la fórmula provisional anterior de dominio §6.
-No excluir íntegramente un compromiso por tener un fondo con algún saldo.
-No confundir una simulación de capacidad con garantía de solvencia futura.
-
-## Aceptación propuesta y trazabilidad
+## Criterios de aceptación
 
 U = dominio; I = SQLite/API; E = navegador real; M = owner con datos sintéticos.
-Son criterios de aceptación; la evidencia ejecutada de 03.1–03.4 se detalla
-abajo. BL-04 backend se incorpora en el [contrato Tracker backend](tracker-backend.md);
-su integración UI y aceptación manual siguen pendientes.
 
 | ID / invariantes | Escenario y resultado exigido | Verificación prevista |
 |---|---|---|
 | BL-01 · I1/I3 | Límite 300 PEN, gasto categorizado 80: consumido 80, restante 220. Aperturas, ingresos, aportes y transferencias no son consumo. USD separado. | U/I/E/M: 03.1 |
 | BL-02 · I7 | Gasto anterior sin categoría permanece visible. Categoría incompatible se rechaza sin evento. No modificar silenciosamente un gasto ejecutado para categorizarlo. | I/E/M: 03.1 |
-| BL-03 · I1/I7 | Gasto único de 20 incluido en controles mensual/semanal, si se aprueban sublímites: cada control muestra 20; total agregado sigue 20. Fronteras de mes/año y timezone explícitas. | U/I/E/M: 03.2 |
-| BL-04 · I7 | AC14–15: corrección efectiva en el mes original cambia ese mes; en otro mes mantiene consumo original y muestra efecto correctivo en el nuevo. Mes/semana/weekend aplican la fecha de cada efecto; ciclo compatible de la reversa, original inmutable. | Backend U/I implementado: `TestBackendCorrectionPeriodsCategoriesAndFilters`, `TestBackendReverseFundAndCycleAttribution`. UI/E/M nuevos pendientes. |
+| BL-03 · I1/I7 | Gasto único de 20 incluido en controles mensual/semanal, con sublímites coexistentes: cada control muestra 20; total agregado sigue 20. Fronteras de mes/año y timezone explícitas. | U/I/E/M: 03.2 |
+| BL-04 · I7 | AC14–15: corrección efectiva en el mes original cambia ese mes; en otro mes mantiene consumo original y muestra efecto correctivo en el nuevo. Mes/semana/weekend aplican la fecha de cada efecto; ciclo compatible de la reversa, original inmutable. | U/I/E/M: correcciones del Tracker. |
 | BL-05 · I3/I4 | Crear/cancelar plan no cambia patrimonio ni saldo virtual. Pagar compromiso de 80 genera/vincula un solo gasto de 80; retry devuelve resultado original. | I/E/M: 03.3 |
 | BL-06 · I2/I3 | Compromisos 80 y 70 comparten fondo elegible de 100: máximo 100 cubiertos, 50 sin cubrir. La reserva no puede reutilizarse para cada obligación. | U/I/E/M: 03.4 |
 | BL-07 · I1/I3 | Mostrar disponible negativo como déficit, nunca truncarlo a cero. Sin próximo ingreso, vencidos y vencimiento en día de cobro siguen la política aprobada. | U/I/E/M: 03.4 |
@@ -65,10 +44,6 @@ su integración UI y aceptación manual siguen pendientes.
 ## Contratos técnicos por incremento
 
 ### 03.4 · Contrato aprobado, 2026-12-08
-
-Owner aprobó la propuesta de liquidez conservadora y autorizó implementación.
-Modalidad B, C3/U2/R3: UI/API/persistencia y capacidad financiera. Aprendizaje:
-separar saldo físico, restricción de propósito y obligación pendiente.
 
 - Snapshot actual en una transacción, fecha de hoy según timezone configurada,
   timestamp UTC de cálculo; PEN/USD independientes. No proyección de movimientos,
@@ -116,7 +91,6 @@ prioridades configurables, simulación histórica/futura, correcciones y restore
 
 Owner aprobó parciales, un gasto completo para un solo compromiso (sin dividir),
 rechazo de sobrepago, cambios auditables y cancelación solo del remanente.
-Modalidad B, C3/U2/R3. Aprendizaje: plan → ejecución única → pendiente derivado.
 
 - Planes de tipo `commitment` o `expected_income`, moneda PEN/USD inmutable,
   descripción, importe positivo int64 y fecha prevista date-only (pasada o futura).
@@ -164,7 +138,7 @@ reapertura y upgrade conservando resultados anteriores. E2E real incluye ambos
 modos de arranque/aliases, respuesta perdida/reload y POST confirmado + GET fallido.
 Liquidez 03.4, cobro 04.1, recurrencia, deshacer vínculos y correcciones excluidos.
 
-### 03.2 · Contrato aprobado y plan de implementación, 2026-12-08
+### 03.2 · Contrato aprobado, 2026-12-08
 
 El owner aprobó controles simultáneos por categoría/moneda, semana configurable,
 fin de semana consecutivo configurable, límites explícitos versionados y sin
@@ -205,12 +179,7 @@ atribución exclusivamente mensual por **ciclo presupuestario manual**:
 - Se consulta cada control por separado y un total de gasto del ciclo contado
   una vez. Sin límite: restante nulo. No se suman consumos de controles.
 
-Plan vertical: migración posterior a 0006 con ciclos, atribuciones, calendario,
-versiones de límites, resultados idempotentes y orden de operaciones; servicios
-transaccionales/replay; REST JSON estricto; panel integrado sin rediseño;
-pruebas de mismo día, frontera calendario, conservación, rollback/concurrencia,
-upgrade/retry anterior, monedas y E2E compilado/Vite × aliases loopback.
-BL-03/08 se amplían con estos casos. C3/U2/R3, modalidad B. No 03.3/03.4.
+Verificar cierres del mismo día, fronteras de calendario, rollback, concurrencia, migración y replay previo (BL-03/08).
 
 Superficies REST implementadas:
 - `GET /api/planning`: ciclos ordenados por apertura, calendario vigente y
@@ -285,8 +254,7 @@ confirmación seguida de lectura fallida reintenta solo GET.
 BL-01/02/08 se cubren en 03.1. Ejemplos: límite 300 PEN y gasto 80 →
 consumo 80/restante 220; otro gasto 240 → 320/−20 con aviso; USD independiente;
 mes sin límite → «Sin presupuesto»; límite 350 en el mismo mes → 320/30,
-dos versiones y patrimonio intacto. BL-04 depende de correcciones del Tracker,
-no incluidas. No se implementan 03.2–03.4 ni filtros/dashboard completo FT-09.
+dos versiones y patrimonio intacto.
 
 Inventario de recuperación desde este tramo: categorías/estado, referencias de
 eventos, versiones mensuales y resultados idempotentes se agregan al esquema
@@ -294,105 +262,81 @@ existente. Fixture sintética de migración/reapertura; esto **no** implementa
 export/restore ni verifica todavía recuperación por backup.
 
 - Categorías se comparten con FT-09, sin API o catálogo duplicado.
-- Superficies propuestas: presupuestos por periodo, compromisos, ingresos
-  esperados, configuración de periodos/buffer y consulta de liquidez con
-  desglose y fecha de cálculo. Rutas y payloads exactos se acuerdan por tramo.
-- Dinero JSON como strings de unidades menores; Go/SQLite exactos. Mutaciones
-  financieras usan la deduplicación existente, preservando replay anterior.
-- Nuevas migraciones sobre 0005; no editar 0001. Su índice de presupuesto único
-  puede requerir evolución si se aprueban sublímites. Añadir restricciones y
-  pruebas a partir del contrato, no inferir semántica desde tablas existentes.
-- El rechazo distingue validación de rechazo financiero y fallo incierto.
-  UI conserva datos/key ante incertidumbre; POST confirmado + GET fallido
-  solo reintenta consulta. Determinar códigos/fields antes de implementar.
 
-## Validación y aprendizaje
+## Validación manual: presupuesto mensual
 
-### Evidencia 03.4 · 2026-12-08
+Usar el [arranque local](../../README.md#arranque-local) con una base sintética nueva.
 
-- BL-06/07/08: `ledger/liquidity_test.go` cubre fórmula normal/mixta,
-  cobertura compartida y prioridad estable, horizonte inclusivo, atrasados,
-  ausencia de próximo ingreso, frontera UTC/Lima, PEN/USD, agregados >int64,
-  parciales/cancelación y cierre a Sobrante sin reutilizar fondos.
-  Buffer: validación/append-only, rollback, competencia, reopen/retry y conflicto.
-- `httpapi/liquidity_test.go`: contrato, rechazo Host/Origin/JSON/key/inputs
-  y ausencia de eventos al configurar/consultar. `sqlite/db_test.go`: upgrade
-  desde 0008 conserva planes/replay y buffer legacy sin reinterpretarlo.
-- `web/tests/e2e/liquidity.spec.ts`: **3/3 PASS**, mixto/cobertura/horizonte,
-  respuesta perdida tras commit/reload/retry, intento no recibido que luego
-  rechaza por versión obsoleta con campos conservados, y éxito + GET fallido
-  sin repetir escritura. `liquidity-flow.ts`/`origins.spec.ts` verifican buffer,
-  déficit y USD en compilado/Vite × IP/localhost.
-- Go race/build/vet/mod verify, formato y npm test/build PASS. Suite completa
-  final **24/24 Chromium PASS**. Capturas 375px/desktop inspeccionadas.
-  Sin gran volumen/WCAG completa/otros navegadores ni backup/restore.
-  [Checklist manual 03.4](../../README.md#validación-de-mvp-034-datos-ficticios--aceptación-pendiente)
-  pendiente de observados del owner. BL-04 sigue diferido al Tracker.
+En una base sintética nueva:
 
-### Evidencia 03.3 · 2026-12-08
+1. Confirmar `Etc/UTC`; abrir Caja demo PEN con `1000`, fecha `2026-01-01`.
+2. En **Presupuestos mensuales → Gestionar categorías de gasto**, crear
+   Comida demo. Elegir mes `2026-01`, moneda PEN. En **Configurar límite
+   mensual**, seleccionar Comida demo y guardar `300`.
+3. En la cuenta física registrar gasto `80` el `2026-01-02`, desde Sin asignar,
+   categoría Comida demo. Esperado: saldo S/ 920, consumo S/ 80, restante S/ 220.
+4. Registrar otro gasto `240` el `2026-01-03`. Esperado: saldo S/ 680,
+   consumo S/ 320, restante **S/ −20** y aviso textual de exceso.
+5. Cambiar a USD: consumo US$ 0, «Sin presupuesto». Volver a PEN y consultar
+   `2026-02`: consumo S/ 0, «Sin presupuesto», no se repite el límite.
+6. Volver a `2026-01`, guardar límite `350`: consumo S/ 320, restante S/ 30,
+   saldo S/ 680 intacto. **Historial de límites del mes** muestra 300 y 350
+   con timestamps de registro. Probar `0`: error con foco e importe conservado.
+7. Renombrar Comida demo a Alimentos demo: mismo gasto y consumo, nombre actual
+   en el historial. Archivar y confirmar: historial/límites permanecen, no se
+   permite nuevo uso. No hay reactivación en este tramo.
+8. Elegir **Sin categoría** y registrar gasto `10` el `2026-01-04`: saldo S/ 670,
+   fila Sin categoría consumido S/ 10; Alimentos conserva S/ 320. Reiniciar
+   el backend con la misma base: categorías, límites y eventos persisten.
 
-- BL-05/08: `ledger/plans_test.go` verifica parciales, cancelación del remanente,
-  cierre mediante pago/edición, vínculo sin segundo descuento, límites int64,
-  versiones obsoletas, moneda/referencias, solvencia y atribución de ciclo.
-  Incluye rollback inducido tras evento/revisión, competencia sobre un plan
-  y por el mismo evento entre planes, reopen/retry y conflicto de payload.
-- `httpapi/plans_test.go`: JSON/key, rutas y rechazo de orígenes sin eventos.
-  `sqlite/db_test.go`: upgrade desde 0007 conserva replay/ciclo y tablas legacy,
-  sin reinterpretar sus planes, y comprueba foreign keys.
-- `web/tests/e2e/plans.spec.ts`: respuesta perdida al crear/pagar, reload/retry,
-  POST confirmado + fallo GET sin repetir escritura, rechazo con campos/foco
-  restaurados tras un envío que no llegó al servidor, incompatibilidad y archivo.
-  `plans-flow.ts` / `origins.spec.ts`: registrar/vincular/cancelar y esperado USD
-  en compilado/Vite × IP/localhost. Capturas móvil/desktop inspeccionadas.
-- Go race/build/vet/mod verify, formato y npm test/build PASS. Suite completa
-  final **21/21 Chromium PASS** en ese incremento. Sin garantía WCAG completa,
-  otros navegadores, gran volumen ni backup/restore.
-  [Checklist manual](../../README.md#validación-de-mvp-033-datos-ficticios--aceptada)
-  aceptado por el owner el 2026-12-08. BL-06/07 se entregan en 03.4;
-  cobro de esperados no implementado. Diagnóstico y recorrido en STATUS.
+Diagnóstico: contrastar mes de **fecha efectiva**, categoría y moneda, no
+timestamp de registro ni saldo virtual. El presupuesto no reserva dinero.
+Los intentos inciertos se recuperan en la misma pestaña/URL; tras confirmación
+y lectura fallida, actualizar solo la consulta. No borrar storage ni la base.
 
-### Evidencia 03.2 · 2026-12-08
+## Validación manual: liquidez
 
-- BL-03/08 y PW-06: `server/internal/ledger/cycles_test.go` cubre gasto abril
-  en ciclo marzo, calendario mensual separado, límites coexistentes/total único,
-  cierre PEN/USD, ahorro/Sin asignar conservados, income sin apertura,
-  mismo día, backdating inválido, rollover mayor a int64, Lima/año nuevo,
-  rollback, concurrencia, reapertura/retry, versiones e identidad estable.
-- `httpapi/planning_test.go`: rutas, key/JSON/días inválidos, stale cycle,
-  origen hostil y ausencia de eventos físicos. `sqlite/db_test.go` conserva
-  replay de 0002/0005 y añade upgrade desde 0006 con límite mensual previo.
-- `web/tests/e2e/planning.spec.ts`: confirmación/cancelación, apertura con
-  respuesta perdida y reload/retry, GET fallido tras POST confirmado sin
-  repetir escritura, calendario, límites/solapamiento y controles guardados.
-  `planning-flow.ts` / `origins.spec.ts`: gasto de ciclo, límite semanal,
-  cierre y consulta anterior en compilado/Vite × IP/localhost.
-- `go test -race -count=1 ./...`, build/vet/mod verify, npm test/build:
-  PASS. `npm run test:e2e`: **18/18 Chromium PASS**; screenshots móvil/desktop
-  inspeccionados. No cobertura WCAG completa, Safari/Firefox ni backup/restore.
-  [Manual owner](../../README.md#validación-de-mvp-032-datos-ficticios--aceptada)
-  aceptado el 2026-12-08. Este checkpoint no incluía 03.3/03.4; la evidencia
-  posterior de 03.3 se registra por separado arriba. BL-04/06/07 siguen diferidos.
+Usar el [arranque local](../../README.md#arranque-local) con una base sintética nueva.
 
-### Evidencia 03.1 · 2026-12-08
+En base sintética nueva, usar **hoy de la aplicación**:
 
-- BL-01/02/08: `server/internal/ledger/budgets_test.go`, pruebas HTTP
-  `server/internal/httpapi/budgets_test.go`, migración/replay de
-  `server/internal/sqlite/db_test.go`. Rechazos, lifecycle, minor units exactos,
-  límites por moneda/mes, snapshot, rollback, concurrencia y reapertura.
-- `web/tests/e2e/budgets.spec.ts`: retry tras reload de categoría/límite/gasto,
-  versiones, archivo, input/foco y POST confirmado con GET fallido;
-  `origins.spec.ts`: flujo nuevo en compilado/Vite × IP/localhost.
-- Go race/build/vet/mod verify y npm test/build/E2E completos PASS;
-  [detalle y límites](../STATUS.md). Chromium 16/16, no conformidad WCAG
-  completa ni otros navegadores. [Manual reproducible](../../README.md#validación-de-mvp-031-datos-ficticios--aceptación-pendiente)
-  pendiente de observados del owner.
-- BL-04–07 y el recorrido integrado siguiente son **futuros**; BL-04 depende
-  de correcciones. No inferir implementación de 03.2–03.4 o restauración.
+1. Confirmar `Etc/UTC`; crear Caja liquidez demo PEN, clase **Líquida**, saldo
+   `1000`, apertura hoy. Liquidez muestra S/ 1.000 disponibles, buffer cero.
+2. Crear Fondo servicio demo PEN, **Ahorro continuo**; distribuir `300` desde
+   Sin asignar, hoy. Liquidez: líquido 1000, protegido 300, disponible 700.
+3. Crear compromiso Servicio cubierto demo `100`, hoy, Fondo servicio demo.
+   Crear Otro servicio demo `150`, hoy, sin fondo. No registrar pagos.
+   Liquidez: compromisos 250, cobertura 100, descubierto 150, disponible 550.
+4. En **Nuevo buffer (PEN)** guardar `50`: disponible **S/ 500**. Saldo físico
+   permanece 1000; fondo 300; historial del buffer contiene una versión.
+5. Guardar buffer vacío o `1.001`: error junto al campo/foco y datos conservados;
+   el buffer vigente sigue 50. Guardar `600`: **déficit S/ −50**, no cero.
+   Guardar de nuevo `50`: disponible 500 e historial con tres versiones.
+6. Crear ingreso esperado PEN `9000`, fecha hoy, sin cuenta prevista.
+   Crear compromiso Futuro demo `20` con fecha mañana. Horizonte hoy inclusive:
+   los dos compromisos de hoy participan; Futuro demo aparece fuera; disponible
+   sigue 500. El esperado no suma dinero. Cambiar su fecha a ayer: advertencia
+   de atrasado y sin próximo horizonte; se incluye Futuro demo, disponible 480.
+7. Volver el esperado a hoy. Pagar `40` del Servicio cubierto demo desde Caja,
+   con Fondo servicio demo, hoy. Físico 960, fondo 260, pendiente 60,
+   cobertura 60, disponible **500**: no se cuenta dos veces la reserva.
+   Cancelar Otro servicio demo: disponible **650**. No registrar otro gasto.
+8. Cambiar **Moneda de liquidez** a USD: cifras cero, sin planes PEN ni buffer
+   PEN. Volver a PEN: 650 y buffer 50. Reiniciar backend con la misma base:
+   buffer/historial y planes conservados; seleccionar Caja confirma saldo 960.
+9. Caso compartido opcional en base nueva: líquido 1000, fondo ahorro 100;
+   compromisos 80 y 70 con ese fondo, misma fecha/creados en ese orden.
+   Cubiertos 80/20, descubierto 50; sin buffer disponible **850**.
+10. Caso mixto opcional en otra base nueva: cuenta líquida 200 y reservada 800,
+    fondo ahorro 300; compromiso 100 con fondo + 50 sin fondo; buffer 50.
+    Líquido 200, reservado físico excluido 800, protegido 300, descubierto 50:
+    **déficit −200**. No inferir qué banco respalda el fondo.
 
-Recorrido manual previsto: crear categoría/límite → gastar 80 → verificar 220
-restantes → crear compromiso sin cambio patrimonial → pagar una vez → revisar
-desglose de liquidez, también USD. Completar importes esperados de liquidez
-cuando se apruebe su fórmula; no presentar hoy ese recorrido como ejecutable.
-Antes del handoff: unit/integración, seguridad negativa y browser de los modos
-README. Aprendizaje: seguir `RecordMovement` hasta el consumo de presupuesto;
-diagnosticar con fecha efectiva, categoría y moneda antes del saldo actual.
+Diagnóstico: contrastar moneda, fecha financiera/horizonte, remanentes y fondo
+explícito; la cobertura se ordena por vencimiento/creación, no por nombre.
+Al iniciar otro ciclo el fondo de gasto pasa a Sobrante: no se cambia
+silenciosamente el fondo previsto del compromiso. Cobertura no es solvencia.
+Ante `stale_buffer`, **Actualizar liquidez**, revisar y guardar. Envío incierto:
+misma pestaña/URL → **Reintentar buffer pendiente**, sin borrar storage/base.
+Guardado confirmado + fallo GET → **Reintentar consulta de liquidez**, solo GET.
+Borrador no enviado no se recupera al cerrar pestaña.

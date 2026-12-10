@@ -17,23 +17,38 @@ For user-facing delivery, verify affected documented startup modes and loopback 
 
 ## Context Acquisition
 
-Start from the current request and acquire only the context needed. Prefer targeted searches and relevant sections over full-document reads. Do not perform broad audits or load historical context by default.
+Start from the current task. Follow the relevant entry point below;
+use targeted searches and read only the sections needed.
 
-Consult the relevant sources when needed:
-- `README.md`: navigation, commands and operational limitations.
-- `docs/STATUS.md`: current state when resuming work, choosing the next increment or when progress affects the task; read only the relevant current sections.
-- `docs/specs/mvp.md`: MVP scope and priorities.
-- `docs/specs/domain.md`: authoritative financial rules and invariants.
-- Relevant feature specs and `docs/adr/`: acceptance criteria and technical decisions.
+Consult sources according to their responsibilities:
 
-`docs/PRODUCT_CONTEXT.md` and `CONTEXTO_MASTERO.md` are historical discovery inputs, not current requirements. Specifications and ADRs do not establish implementation or verification status.
+- `README.md`: repository navigation and startup.
+- `server/README.md`: backend architecture and commands.
+- `web/README.md`: frontend architecture and commands.
+- `docs/DOMAIN.md`: shared business rules and invariants.
+- `docs/specs/`: approved feature behavior.
+- `docs/adr/`: significant technical decisions.
+- `docs/STATUS.md`: current work and pending acceptance.
+- `docs/ROADMAP.md`: scope, sequence and dependencies.
+- `docs/PRODUCT_CONTEXT.md`: original needs, workflows
+  and product intent.
+
+Read STATUS when resuming work or when project state
+affects the task. Do not load the entire documentation
+tree or historical context by default.
+
+Inspect shared contracts and affected consumers when
+changes cross component boundaries.
+
+Distinguish product intent, approved requirements,
+implemented behavior and verified results.
 
 ## Domain Invariants
 
-The authoritative financial semantics are in `docs/specs/domain.md` (I1–I9).
+The authoritative financial semantics are in `docs/DOMAIN.md` (I1–I9).
 
 - Represent money as integer minor units with explicit currency. Never mix currencies without an explicit, dated conversion; document rounding policies.
-- Physical and virtual accounts represent the same wealth. Unassigned is derived per currency, not per bank. Monthly virtual balances roll into that currency's surplus account.
+- Physical and virtual accounts represent the same wealth. Unassigned is derived per currency, not per bank. Spending funds roll into that currency's surplus when the next manual cycle starts; preserve calendar rollover before the first cycle.
 - Only executed events affect balances. Record each exactly once; transfers and conversions are atomic linked legs, with separately identifiable fees.
 - History is append-only: corrections are auditable adjustments or reversals; rule changes have effective dates and never rewrite executed contributions.
 - Reconciliation exposes discrepancies and resolves them explicitly; never invent movements to force a match.
@@ -43,7 +58,7 @@ The authoritative financial semantics are in `docs/specs/domain.md` (I1–I9).
 
 - Start from the requested outcome. Make small, well-understood changes directly; plan substantial changes with scope, acceptance criteria and relevant trade-offs. Resolve material uncertainty through focused investigation before committing to a design.
 - Use approved specifications for significant behavior changes and targeted tests or TDD for invariants, state transitions and regressions. Distinguish defects, unresolved decisions and proposed requirement changes; never weaken specs or tests to justify incorrect behavior.
-- Use relevant skills on demand before work that benefits from specialized guidance. Honor explicit skill requests, load only applicable instructions, reuse those already loaded and read supporting references selectively. Skills do not expand authorization or override project rules.
+- Use relevant skills on demand before work that benefits from specialized guidance. Honor explicit skill requests, load only applicable instructions, reuse those already loaded and read supporting references selectively. Skills do not expand authorization or override project rules. Legacy classification and learning exercises in skill text are not project requirements.
 - Prefer small vertical increments over speculative scaffolding. Keep architecture and dependencies proportionate to demonstrated needs.
 
 ## Engineering & Verification
@@ -61,6 +76,19 @@ The authoritative financial semantics are in `docs/specs/domain.md` (I1–I9).
 
 ## Documentation & Handoff
 
-- Assess documentation impact after implementation; update only affected authoritative sources and avoid duplicated content. Maintain approved specs when behavior changes and record significant approved architectural decisions in ADRs.
-- Update `docs/STATUS.md` at meaningful checkpoints or handoffs, not after every trivial task. Keep entries concise; preserve current state, pending acceptance and the next action.
-- Report in Spanish: changes, material decisions, actual validation results, failures, skipped checks, remaining risks, documentation impact and next action, as applicable. Mark incomplete or unaccepted work explicitly; propose a commit when the increment is ready. Code identifiers and technical documentation may use English.
+- Maintain one authoritative source per information type.
+  Reference existing sources instead of duplicating them.
+- Update documentation only when its current information
+  changes. Do not document every implementation step.
+- Leave implementation history to Git. Keep STATUS as a current snapshot. Preserve unresolved work and pending acceptance.
+- Keep architecture and navigation close to the relevant
+  component. Keep shared domain rules and feature
+  specifications independent of implementation layers.
+- Keep reproducible verification in tests or targeted
+  acceptance procedures, not general navigation documents.
+- Do not create new documentation without a distinct,
+  demonstrated responsibility.
+- Consolidate obsolete content without losing active
+  requirements, decisions or unresolved issues.
+- Report changes, actual validation, limitations,
+  documentation impact and next actions concisely in Spanish.

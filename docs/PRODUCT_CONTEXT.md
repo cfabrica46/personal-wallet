@@ -1,4 +1,4 @@
-# Personal Wallet — Contexto maestro
+# Personal Wallet — Contexto de producto
 
 **Versión:** 1.0 · **Fecha:** 2026-12-09  
 **Estado:** antecedentes y necesidades del producto; propuestas pendientes de validación  
@@ -399,38 +399,5 @@ Estos escenarios son referencias funcionales para futuras especificaciones y pru
 | V-13. Simulación de falta de liquidez | P-09 | Se estiman alternativas sin modificar el estado real. |
 | V-14. Cambio de nombre/aporte de fondo | N-08 | Los cierres previos siguen interpretables. |
 | V-15. Consulta desde iPhone | P-12, N-05 | La operación relevante es practicable en móvil, según el alcance aprobado. |
-
-## 12. Gobierno de esta fuente de verdad
-
-Este archivo debe poder leerse antes de desarrollar el producto y consultarse en cualquier etapa para verificar qué problema se intenta solucionar. No pretende contener cada detalle técnico ni convertirse en un diario de progreso.
-
-### 12.1 Uso recomendado durante el desarrollo
-
-1. Antes de definir una feature, identificar la necesidad `N-xx` que resuelve o la propuesta `P-xx` que explora.
-2. Si no existe correspondencia, clasificarla como una propuesta nueva, explicar su motivación y esperar una decisión de alcance antes de tratarla como compromiso. Las mejoras técnicas internas pueden justificarse por necesidades existentes sin convertirse por sí mismas en features de producto.
-3. Antes de dar una necesidad por cubierta, comprobar escenarios `V-xx` relevantes y reconocer las limitaciones de la solución. Una pantalla disponible no demuestra que el problema esté resuelto.
-4. Documentar las decisiones `D-xx` cuando se validen, con fecha, motivo e impacto. Mantener las especificaciones de implementación separadas de los antecedentes; enlazarlas cuando existan.
-5. No actualizar cifras históricas por el solo hecho de que cambie el saldo. Las nuevas fotografías y reglas vigentes deben tener su fecha y fuente.
-6. Si se decide descartar o posponer una necesidad o propuesta, conservar el registro y su justificación. No eliminar silenciosamente el antecedente.
-
-### 12.2 Registro de cobertura sugerido
-
-La siguiente estructura podría mantenerse en un archivo separado para evitar convertir el contexto maestro en un historial de ejecución creciente:
-
-| ID de contexto | Feature / especificación vinculada | Estado | Evidencia / motivo |
-|---|---|---|---|
-| N-03 | Por definir | Sin especificar | Escenarios V-02, V-03 y V-04 |
-| P-06 | Por definir | Propuesta | Caja enero; V-09 |
-| P-09 | Por definir | Propuesta | Simulación de liquidez; V-13 |
-
-Estados posibles: identificado, en análisis, aprobado, en desarrollo, cubierto, pospuesto, descartado. Son sugerencias de gobierno, no estados actuales de un repositorio. No se auditó ninguna implementación existente.
-
-### 12.3 Control de cambios del contexto
-
-| Versión | Fecha | Cambio |
-|---|---|---|
-| 1.0 | 2026-12-09 | Consolidación inicial de necesidades, fuentes financieras, hallazgos, propuestas y escenarios. |
-
----
 
 **Criterio rector:** Personal Wallet tendrá valor si permite administrar dinero real y reservado con menos esfuerzo y más confianza, especialmente en los momentos que hoy exigen reconstruir manualmente la situación. La tecnología, el número de funcionalidades y la posibilidad de publicación deben estar al servicio de ese resultado, no reemplazarlo.
